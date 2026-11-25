@@ -1,9 +1,13 @@
 import { getProperties } from '@/app/actions/properties';
+import { getOwners } from '@/app/actions/owners';
 import { AddPropertyDialog } from '@/components/add-property-dialog';
 import { PropertyList } from '@/components/property-list';
 
 export default async function PropertiesPage() {
-  const properties = await getProperties();
+  const [properties, owners] = await Promise.all([
+    getProperties(),
+    getOwners(),
+  ]);
 
   return (
     <div className="space-y-8">
@@ -17,7 +21,7 @@ export default async function PropertiesPage() {
             Manage your rental listings, units, and commercial spaces.
           </p>
         </div>
-        <AddPropertyDialog />
+        <AddPropertyDialog owners={owners} />
       </div>
 
       {/* Property List with filters, real-time status update, and delete */}

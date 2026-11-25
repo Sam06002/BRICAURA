@@ -339,9 +339,19 @@ export function PropertyDetailView({
                   <User className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
-                    {property.owner_name}
-                  </p>
+                  {property.owner_id ? (
+                    <Link
+                      href={`/owners/${property.owner_id}`}
+                      className="text-sm font-bold text-slate-900 dark:text-slate-100 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors inline-flex items-center gap-1 truncate"
+                    >
+                      <span className="truncate">{property.owner_name}</span>
+                      <ArrowUpRight className="w-3.5 h-3.5 shrink-0 text-slate-400" />
+                    </Link>
+                  ) : (
+                    <p className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                      {property.owner_name}
+                    </p>
+                  )}
                   <p className="text-xs text-slate-500 font-mono mt-0.5">
                     {property.owner_contact}
                   </p>

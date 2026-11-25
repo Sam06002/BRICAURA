@@ -65,6 +65,39 @@ export type UserProfileInsert = Partial<UserProfile> & { id: string; email: stri
 export type UserProfileUpdate = Partial<UserProfile>;
 
 // ==============================================================================
+// 2B. OWNER TYPES
+// ==============================================================================
+
+export interface Owner {
+  id: string;
+  created_at: string;
+  updated_at: string;
+  name: string;
+  phone: string;
+  email: string | null;
+  notes: string | null;
+  created_by: string;
+}
+
+export interface OwnerInsert {
+  id?: string;
+  created_at?: string;
+  updated_at?: string;
+  name: string;
+  phone: string;
+  email?: string | null;
+  notes?: string | null;
+  created_by: string;
+}
+
+export type OwnerUpdate = Partial<OwnerInsert>;
+
+export interface OwnerWithStats extends Owner {
+  property_count: number;
+  available_count: number;
+}
+
+// ==============================================================================
 // 3. PROPERTY TYPES
 // ==============================================================================
 
@@ -80,6 +113,7 @@ export interface Property {
   amenities: string[];
   available_from: string; // ISO date string (YYYY-MM-DD)
   is_immediate: boolean;
+  owner_id: string | null;
   owner_name: string;
   owner_contact: string;
   photos?: string[]; // Optional for backward compatibility
@@ -102,6 +136,7 @@ export interface PropertyInsert {
   amenities?: string[];
   available_from: string;
   is_immediate?: boolean;
+  owner_id?: string | null;
   owner_name: string;
   owner_contact: string;
   photos?: string[];
@@ -175,6 +210,12 @@ export interface Database {
         Row: Property;
         Insert: PropertyInsert;
         Update: PropertyUpdate;
+        Relationships: [];
+      };
+      owners: {
+        Row: Owner;
+        Insert: OwnerInsert;
+        Update: OwnerUpdate;
         Relationships: [];
       };
       tenants: {

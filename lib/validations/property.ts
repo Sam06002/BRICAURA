@@ -41,6 +41,7 @@ export const propertyFormSchema = z.object({
   amenities: z.array(z.string()).default([]),
   available_from: z.string().min(1, 'Available date is required'),
   is_immediate: z.boolean().default(false),
+  owner_id: z.string().uuid().nullable().optional(),
   owner_name: z.string().min(2, 'Owner name is required'),
   owner_contact: z.string().min(10, 'Valid contact number is required'),
   photos: z.array(z.string()).default([]),

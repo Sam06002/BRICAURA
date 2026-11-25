@@ -89,7 +89,58 @@ CREATE TRIGGER handle_profiles_updated_at
   FOR EACH ROW EXECUTE FUNCTION public.handle_updated_at();
 
 -- ==============================================================================
--- 4. PROPERTIES TABLE
+-- 4. OWNERS TABLE
+-- ==============================================================================
+
+CREATE TABLE IF NOT EXISTS public.owners (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT TIMEZONE('utc'::text, NOW()),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT TIMEZONE('utc'::text, NOW()),
+  name TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  email TEXT,
+  notes TEXT,
+  created_by UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE
+);
+
+-- Indexes for performance
+CREATE INDEX IF NOT EXISTS owners_created_by_idx ON public.owners(created_by);
+CREATE INDEX IF NOT EXISTS owners_phone_idx ON public.owners(phone);
+CREATE INDEX IF NOT EXISTS owners_name_idx ON public.owners(name);
+CREATE INDEX IF NOT EXISTS owners_created_at_idx ON public.owners(created_at DESC);
+
+-- Enable RLS
+ALTER TABLE public.owners ENABLE ROW LEVEL SECURITY;
+
+-- Owners RLS Policies (Users can only see and manage their own data)
+CREATE POLICY "Users can view their own owners"
+  ON public.owners
+  FOR SELECT
+  USING (auth.uid() = created_by);
+
+CREATE POLICY "Users can insert their own owners"
+  ON public.owners
+  FOR INSERT
+  WITH CHECK (auth.uid() = created_by);
+
+CREATE POLICY "Users can update their own owners"
+  ON public.owners
+  FOR UPDATE
+  USING (auth.uid() = created_by)
+  WITH CHECK (auth.uid() = created_by);
+
+CREATE POLICY "Users can delete their own owners"
+  ON public.owners
+  FOR DELETE
+  USING (auth.uid() = created_by);
+
+DROP TRIGGER IF EXISTS handle_owners_updated_at ON public.owners;
+CREATE TRIGGER handle_owners_updated_at
+  BEFORE UPDATE ON public.owners
+  FOR EACH ROW EXECUTE FUNCTION public.handle_updated_at();
+
+-- ==============================================================================
+-- 5. PROPERTIES TABLE
 -- ==============================================================================
 
 CREATE TABLE IF NOT EXISTS public.properties (
@@ -104,6 +155,7 @@ CREATE TABLE IF NOT EXISTS public.properties (
   amenities TEXT[] NOT NULL DEFAULT '{}',
   available_from DATE NOT NULL,
   is_immediate BOOLEAN NOT NULL DEFAULT false,
+  owner_id UUID REFERENCES public.owners(id) ON DELETE SET NULL,
   owner_name TEXT NOT NULL,
   owner_contact TEXT NOT NULL,
   photos TEXT[] NOT NULL DEFAULT '{}',
@@ -116,6 +168,7 @@ CREATE TABLE IF NOT EXISTS public.properties (
 
 -- Indexes for performance
 CREATE INDEX IF NOT EXISTS properties_created_by_idx ON public.properties(created_by);
+CREATE INDEX IF NOT EXISTS properties_owner_id_idx ON public.properties(owner_id);
 CREATE INDEX IF NOT EXISTS properties_status_idx ON public.properties(status);
 CREATE INDEX IF NOT EXISTS properties_type_idx ON public.properties(type);
 CREATE INDEX IF NOT EXISTS properties_location_idx ON public.properties(location);

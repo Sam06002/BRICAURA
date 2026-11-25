@@ -1,9 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { propertyFormSchema, type PropertyFormData } from '@/lib/validations/property';
 import { updateProperty } from '@/app/actions/properties';
+import { getOwners } from '@/app/actions/owners';
 import {
   Dialog,
   DialogContent,
@@ -18,7 +19,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Loader2, Image as ImageIcon, Link as LinkIcon } from 'lucide-react';
-import type { Property, PropertyType, FurnishingType, PropertyStatus, PhotoSourceType } from '@/types';
+import type { Owner, Property, PropertyType, FurnishingType, PropertyStatus, PhotoSourceType } from '@/types';
 
 interface EditPropertyDialogProps {
   property: Property;
@@ -39,6 +40,14 @@ export function EditPropertyDialog({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [selectedSource, setSelectedSource] = useState<PhotoSourceType>(property.photo_source_type || 'None');
   const [selectedAmenities, setSelectedAmenities] = useState<string[]>(property.amenities || []);
+  const [owners, setOwners] = useState<Owner[]>([]);
+  const [selectedOwnerId, setSelectedOwnerId] = useState<string>(property.owner_id || '__NEW__');
+
+  useEffect(() => {
+    if (open) {
+      getOwners().then(setOwners);
+    }
+  }, [open]);
 
   const {
     register,
@@ -54,6 +63,7 @@ export function EditPropertyDialog({
       amenities: property.amenities || [],
       available_from: property.available_from,
       is_immediate: property.is_immediate ?? false,
+      owner_id: property.owner_id ?? null,
       owner_name: property.owner_name,
       owner_contact: property.owner_contact,
       photos: property.photos || [],
@@ -98,6 +108,7 @@ export function EditPropertyDialog({
       rent: Number(rawData.rent),
       deposit: Number(rawData.deposit),
       amenities: selectedAmenities,
+      owner_id: selectedOwnerId !== '__NEW__' ? selectedOwnerId : null,
       photo_source_type: selectedSource,
       photo_link: (rawData.photo_link as string)?.trim() || null,
     });
@@ -321,15 +332,62 @@ export function EditPropertyDialog({
               Owner Details
             </h3>
 
+            {owners.length > 0 && (
+              <div className="space-y-2">
+                <Label htmlFor="edit-existing-owner-select">Linked Owner</Label>
+                <Select
+                  value={selectedOwnerId}
+                  onValueChange={(val) => {
+                    if (!val) return;
+                    setSelectedOwnerId(val);
+                    if (val === '__NEW__') {
+                      setValue('owner_id', null);
+                    } else {
+                      const found = owners.find((o) => o.id === val);
+                      if (found) {
+                        setValue('owner_id', found.id);
+                        setValue('owner_name', found.name);
+                        setValue('owner_contact', found.phone);
+                      }
+                    }
+                  }}
+                >
+                  <SelectTrigger id="edit-existing-owner-select">
+                    <SelectValue placeholder="Choose owner" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__NEW__">+ Create / match new owner</SelectItem>
+                    {owners.map((o) => (
+                      <SelectItem key={o.id} value={o.id}>
+                        {o.name} ({o.phone})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="edit-owner_name">Owner Name</Label>
-                <Input id="edit-owner_name" required {...register('owner_name')} />
+                <Input
+                  id="edit-owner_name"
+                  required
+                  readOnly={selectedOwnerId !== '__NEW__'}
+                  className={selectedOwnerId !== '__NEW__' ? 'bg-slate-50 dark:bg-slate-900 text-slate-500' : ''}
+                  {...register('owner_name')}
+                />
               </div>
 
               <div className="space-y-2">
                 <Label htmlFor="edit-owner_contact">Owner Contact (Phone / WhatsApp)</Label>
-                <Input id="edit-owner_contact" required {...register('owner_contact')} />
+                <Input
+                  id="edit-owner_contact"
+                  required
+                  readOnly={selectedOwnerId !== '__NEW__'}
+                  className={selectedOwnerId !== '__NEW__' ? 'bg-slate-50 dark:bg-slate-900 text-slate-500' : ''}
+                  {...register('owner_contact')}
+                />
               </div>
             </div>
           </div>

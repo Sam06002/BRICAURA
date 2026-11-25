@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   Building2,
   Users,
+  UserCheck,
   Sparkles,
 } from 'lucide-react';
 
@@ -20,6 +21,11 @@ const navItems = [
     title: 'Properties',
     href: '/properties',
     icon: Building2,
+  },
+  {
+    title: 'Owners',
+    href: '/owners',
+    icon: UserCheck,
   },
   {
     title: 'Tenants',
