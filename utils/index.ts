@@ -1,3 +1,4 @@
+import { normalizePhone } from '@/lib/phone';
 import { format, parseISO } from 'date-fns';
 import { type ClassValue, clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
@@ -9,10 +10,15 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+const inrFormatter = new Intl.NumberFormat('en-IN', {
+  style: 'currency', currency: 'INR', maximumFractionDigits: 0,
+});
+
 /**
  * Format currency to INR or custom locale/currency
  */
 export function formatCurrency(amount: number, currency: string = 'INR', locale: string = 'en-IN'): string {
+  if (currency === 'INR' && locale === 'en-IN') return inrFormatter.format(amount);
   return new Intl.NumberFormat(locale, {
     style: 'currency',
     currency,
@@ -44,10 +50,5 @@ export function formatBudgetRange(min: number, max: number): string {
  * Normalize phone numbers
  */
 export function formatPhoneNumber(phone: string): string {
-  const cleaned = ('' + phone).replace(/\D/g, '');
-  if (cleaned.length === 10) {
-    return `+91 ${cleaned.slice(0, 5)} ${cleaned.slice(5)}`;
-  }
-  return phone;
+  return normalizePhone(phone);
 }
-

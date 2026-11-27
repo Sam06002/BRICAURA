@@ -1,31 +1,17 @@
-# BRICAURA progress
+# BRICAURA release candidate progress
 
-| Phase | Status | Evidence and remaining work |
+Review baseline `479f51dd407fc9f7e127b6767ed086682ea1e15e`. The default Supabase project is the integration target.
+
+| Priority | Status | Evidence |
 |---|---|---|
-| 0 Audit | Completed | Started from clean `main`. Audited source, configs, migrations, CI and dependencies. See the module inventory below. |
-| 1 Roadmap | Completed | Product requirements, implementation plan, architecture and decisions are in `docs/`. |
-| 2 Foundation | Completed | Restored ignored local configuration to the default project, verified Auth health, and built with Node.js 22. |
-| 3 UI/UX | In Progress | Replaced the engineering scaffold with the agent landing page and added dashboard loading and retry UI. Public pages render at 390px and 1440px without horizontal overflow. Signed-in list and matching widths passed at the same breakpoints. |
-| 4 Database | In Progress | Default PostgreSQL 17 database was empty before migration. Applied the versioned chain and verified table permissions, RLS and rollback-only role tests. CLI migration history and generated types still need reconciliation. |
-| 5 Authentication | In Progress | Added guarded password recovery, signup callback, safe return URLs and route gating. Verified real browser sign-in and signed-out redirects. A controlled inbox is needed to verify recovery email delivery. |
-| 6 Backend | In Progress | Added action validation, explicit failed/missing states, transactional owner writes and stricter matching. Reads now page through API limits. Dashboard keeps only the best five matches in memory. Large-account benchmarks remain. |
-| 7 Public frontend | Completed | Agent landing, sign-in and reset-request routes render and link to the expected workflows. Catalogue and editorial publishing are outside the documented CRM scope. |
-| 8 Agent management | In Progress | Retained owner, property and tenant CRUD screens. Verified signed-in list layouts, browser owner creation and live Data API CRUD. Finish form-level coverage for property and tenant dialogs. |
-| 9 Integrations | In Progress | Verified Supabase health, real authentication, authenticated CRM CRUD and anonymous isolation. Email recovery and external photo links require workflow checks. |
-| 10 Optimisation | In Progress | Private-page noindex and public responsive checks done. Measure authenticated pages and matching on representative data. |
-| 11 Security | In Progress | Fixed high production dependency finding, owner integrity and callback handling. Runtime audit clean. Full audit reports moderate ESLint tooling findings. Legacy storage reads are public. |
-| 12 QA | In Progress | Lint, types, four unit regressions, PostgreSQL chain and role tests, production build, anonymous API smoke, and public browser checks passed. Real browser sign-in, private page rendering and owner creation passed on the final build. Full dialog automation and mail recovery remain. |
-| 13 Deployment | In Progress | Added CI and guides. Hosted CI, migration history, mail configuration and release environment need verification. |
-| 14 Final audit | Blocked | Recovery email needs a controlled inbox, migration history needs reconciliation, and representative load and remaining CRM dialog coverage are pending. |
+| 0 Migration history | Completed | Verified the five previous SQL Editor versions in the remote ledger. Applied and registered only the new profile/storage and phone-key migrations. |
+| 0 Database types | Completed | Generated physical table and foreign-key definitions from the migrated PostgreSQL catalog and integrated them with the CRM domain types. |
+| 0 Auth email | Blocked | Sign-in, signed-out redirects and registration metadata are covered. Email confirmation and recovery delivery require an approved test inbox. |
+| 0 Browser CRUD | Completed | One disposable default-project account exercised owner, property and tenant creation, editing and deletion through Playwright at mobile width via the workspace navigation. Four browser tests passed. The temporary account and its fixture rows were removed. |
+| 0 Hosted CI | Completed for reviewed commit | [Run 45979963994](https://github.com/Sam06002/BRICAURA/actions/runs/45979963994) passed. Latest changes are local and need a hosted run after push. |
+| 1 Access and errors | Completed | Profile grants prevent role and identity edits, and the provisioning trigger is hardened. Private storage access is scoped to account folders. CRM server actions log operation and error code while showing sanitized errors to users. |
+| 1 Account isolation | Completed | PostgreSQL role tests cover denied reads, writes, deletes and cross-account owner links, plus atomic failed writes and agency persistence. Verified locally and in a rolled-back transaction in the default project. |
+| 1 Matching and benchmark | In Progress | One memoized result per pair, optional hard filters and candidate prefiltering. The synthetic 1,000 × 2,000 benchmark took about 4.0 seconds flexible and 1.0 second with strict type and budget. Large accounts still need browser and database load testing. |
+| 2 Data quality and accessibility | Completed for tested scope | E.164 normalization, compatible legacy phone keys, agency persistence, consolidated auth paths, budget and availability checks, accessible mobile navigation, and targeted regressions. |
 
-## Module inventory and scope gaps
-
-- The existing Next.js application has a public entry, Supabase account registration, an authenticated workspace, detail views and client-side list filters.
-- Owners, properties and tenants have CRUD entry points. The owner migration now enforces account ownership and duplicate-phone handling. Retrofit the change only after reviewing legacy data on any populated environment.
-- Dashboard includes inventory and follow-up metrics and ranked compatibility. Matching corrections are covered by unit tests. List queries page through response limits. Matching still compares each eligible pair.
-- Photo links are an existing workflow. File management, CMS, quotations and careers have no approved requirements, repository workflow or permissions model.
-- A protected workspace needs authenticated, role-specific validation. Public layout checks cover only the public screens.
-
-## Resume from here
-
-Verify `.env.local` still points to the default Supabase project. The separate development environment was untouched. Verify deployed schema before repeating any migration. Finish property and tenant dialog coverage and recovery email verification with a controlled inbox. Reconcile CLI migration history and benchmark large-account retrieval. The temporary QA account and its records were removed. No public deployments or pushes were performed.
+The release candidate still needs controlled-email verification, hosted CI on the new revision, and representative load validation before release. No bulk fixtures were inserted into the default Supabase database. The development project and branch were untouched.

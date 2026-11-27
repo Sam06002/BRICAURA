@@ -1,7 +1,8 @@
 'use server';
 
-import { propertyFormSchema } from '@/lib/validations/property';
+import { propertyFormSchema, propertyUpdateSchema } from '@/lib/validations/property';
 import { readAllPages } from '@/lib/supabase/read-all-pages';
+import { databaseActionError } from '@/lib/supabase/action-error';
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
 import type { Property, PropertyInsert } from '@/types';
@@ -33,7 +34,7 @@ export async function getPropertyById(id: string): Promise<Property | null> {
   return data as Property;
 }
 
-export async function createProperty(payload: Omit<PropertyInsert, 'created_by'>) {
+export async function createProperty(payload: Omit<PropertyInsert, 'created_by'>): Promise<{ data?: Property; error?: string }> {
   const parsed = propertyFormSchema.safeParse(payload);
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   payload = parsed.data;
@@ -59,7 +60,7 @@ export async function createProperty(payload: Omit<PropertyInsert, 'created_by'>
     .single();
 
   if (error) {
-    return { error: error.message };
+    return databaseActionError('properties.create', error);
   }
 
   revalidatePath('/properties');
@@ -69,8 +70,8 @@ export async function createProperty(payload: Omit<PropertyInsert, 'created_by'>
   return { data: data as Property };
 }
 
-export async function updateProperty(id: string, updates: Partial<Property>) {
-  const parsed = propertyFormSchema.partial().safeParse(updates);
+export async function updateProperty(id: string, updates: Partial<Property>): Promise<{ success?: boolean; error?: string }> {
+  const parsed = propertyUpdateSchema.safeParse(updates);
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   // Zod can apply defaults for omitted fields even on a partial schema.
   updates = Object.fromEntries(
@@ -84,7 +85,7 @@ export async function updateProperty(id: string, updates: Partial<Property>) {
     .eq('id', id).select('id').maybeSingle();
 
   if (error) {
-    return { error: error.message };
+    return databaseActionError('properties.update', error);
   }
 
   if (!data) return { error: 'Property could not be found.' };
@@ -97,12 +98,12 @@ export async function updateProperty(id: string, updates: Partial<Property>) {
   return { success: true };
 }
 
-export async function deleteProperty(id: string) {
+export async function deleteProperty(id: string): Promise<{ success?: boolean; error?: string }> {
   const supabase = await createClient();
   const { data, error } = await supabase.from('properties').delete().eq('id', id).select('id').maybeSingle();
 
   if (error) {
-    return { error: error.message };
+    return databaseActionError('properties.delete', error);
   }
 
   if (!data) return { error: 'Property could not be found.' };

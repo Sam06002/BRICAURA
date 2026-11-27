@@ -1,10 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { phoneLinkDigits } from '@/lib/phone';
+
+import { useMemo, useState } from 'react';
 import type { Property, Tenant } from '@/types';
 import {
-  getMatchesForTenant,
-  getMatchesForProperty,
+  buildMatchIndex,
+  type MatchRequirements,
   MatchResult,
 } from '@/lib/matching';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -41,18 +43,16 @@ export function MatchingView({ properties, tenants }: MatchingViewProps) {
   const [minScoreFilter, setMinScoreFilter] = useState<number>(50);
   const [expandedCards, setExpandedCards] = useState<Record<string, boolean>>({});
 
-  const availableProperties = properties.filter(
-    (p) => p.status === 'Available' || p.status === 'Under Discussion'
-  );
-  const activeTenants = tenants.filter(
-    (t) => t.status !== 'Closed' && t.status !== 'Lost'
+  const [requirements, setRequirements] = useState<MatchRequirements>({});
+  const { activeTenants, availableProperties, byTenant, byProperty } = useMemo(
+    () => buildMatchIndex(tenants, properties, requirements),
+    [tenants, properties, requirements],
   );
 
   const toggleExpanded = (id: string) => {
     setExpandedCards((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
-  const getCleanPhone = (contact: string) => contact.replace(/\D/g, '');
 
   const getTierBadge = (result: MatchResult) => {
     switch (result.tier) {
@@ -81,7 +81,7 @@ export function MatchingView({ properties, tenants }: MatchingViewProps) {
   // 1. Data for Tenant -> Properties mode
   const tenantMatches = activeTenants
     .map((tenant) => {
-      const matches = getMatchesForTenant(tenant, availableProperties, minScoreFilter);
+      const matches = (byTenant.get(tenant.id) ?? []).filter(match => match.result.score >= minScoreFilter);
       return { tenant, matches };
     })
     .filter(({ tenant, matches }) => {
@@ -99,7 +99,7 @@ export function MatchingView({ properties, tenants }: MatchingViewProps) {
   // 2. Data for Property -> Tenants mode
   const propertyMatches = availableProperties
     .map((property) => {
-      const matches = getMatchesForProperty(property, activeTenants, minScoreFilter);
+      const matches = (byProperty.get(property.id) ?? []).filter(match => match.result.score >= minScoreFilter);
       return { property, matches };
     })
     .filter(({ property, matches }) => {
@@ -123,6 +123,7 @@ export function MatchingView({ properties, tenants }: MatchingViewProps) {
           <div className="inline-flex rounded-lg p-1 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
             <button
               type="button"
+              aria-pressed={mode === 'tenant-to-property'}
               onClick={() => setMode('tenant-to-property')}
               className={`flex items-center gap-2 px-3.5 py-1.5 rounded-md text-xs font-semibold transition-all ${
                 mode === 'tenant-to-property'
@@ -139,6 +140,7 @@ export function MatchingView({ properties, tenants }: MatchingViewProps) {
 
             <button
               type="button"
+              aria-pressed={mode === 'property-to-tenant'}
               onClick={() => setMode('property-to-tenant')}
               className={`flex items-center gap-2 px-3.5 py-1.5 rounded-md text-xs font-semibold transition-all ${
                 mode === 'property-to-tenant'
@@ -175,6 +177,22 @@ export function MatchingView({ properties, tenants }: MatchingViewProps) {
           </div>
         </div>
 
+        <fieldset className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+          <legend className="mb-2 font-medium">Required for a match</legend>
+          {([
+            ['propertyType', 'Requested property type'],
+            ['maximumRent', 'Stay within maximum budget'],
+            ['moveInDate', 'Available by move-in date'],
+          ] as const).map(([key, label]) => (
+            <label key={key} className="flex items-center gap-2">
+              <input type="checkbox" checked={!!requirements[key]} onChange={event => {
+                const checked = event.target.checked;
+                setRequirements(current => ({ ...current, [key]: checked }));
+              }} />
+              {label}
+            </label>
+          ))}
+        </fieldset>
         {/* Search Input */}
         <div className="relative">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
@@ -184,6 +202,7 @@ export function MatchingView({ properties, tenants }: MatchingViewProps) {
                 ? 'Filter by tenant name, contact, locality, or matching property location...'
                 : 'Filter by property location, configuration, owner, or matching tenant name...'
             }
+            aria-label="Search matches"
             className="pl-9 text-sm"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -223,7 +242,7 @@ export function MatchingView({ properties, tenants }: MatchingViewProps) {
             {tenantMatches.map(({ tenant, matches }) => {
               const isExpanded = expandedCards[tenant.id] || false;
               const displayMatches = isExpanded ? matches : matches.slice(0, 3);
-              const cleanTenantPhone = getCleanPhone(tenant.contact);
+              const cleanTenantPhone = phoneLinkDigits(tenant.contact);
 
               return (
                 <Card
@@ -280,7 +299,7 @@ export function MatchingView({ properties, tenants }: MatchingViewProps) {
                   <CardContent className="p-5">
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                       {displayMatches.map(({ property, result }) => {
-                        const cleanOwnerPhone = getCleanPhone(property.owner_contact);
+                        const cleanOwnerPhone = phoneLinkDigits(property.owner_contact);
                         const waMsg = `Hi ${property.owner_name}, I have an interested tenant (${tenant.name}) looking for a ${tenant.preferred_type.join('/')} with a budget of ${formatCurrency(Number(tenant.budget_min))}-${formatCurrency(Number(tenant.budget_max))} for your property at ${property.location}. Is it still available for a site visit?`;
                         const waUrl = `https://wa.me/${cleanOwnerPhone}?text=${encodeURIComponent(waMsg)}`;
 
@@ -484,7 +503,7 @@ export function MatchingView({ properties, tenants }: MatchingViewProps) {
                   <CardContent className="p-5">
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                       {displayMatches.map(({ tenant, result }) => {
-                        const cleanTenantPhone = getCleanPhone(tenant.contact);
+                        const cleanTenantPhone = phoneLinkDigits(tenant.contact);
                         const waMsg = `Hi ${tenant.name}, I found an excellent ${property.type} rental match for you at ${property.location} for ${formatCurrency(Number(property.rent))}/month (${property.furnishing}). Would you like to schedule a site visit?`;
                         const waUrl = `https://wa.me/${cleanTenantPhone}?text=${encodeURIComponent(waMsg)}`;
 

@@ -197,40 +197,27 @@ export type TenantUpdate = Partial<TenantInsert>;
 // 5. SUPABASE DATABASE GENERIC SCHEMA TYPE
 // ==============================================================================
 
-export interface Database {
-  public: {
-    Tables: {
-      profiles: {
-        Row: UserProfile;
-        Insert: UserProfileInsert;
-        Update: UserProfileUpdate;
-        Relationships: [];
-      };
-      properties: {
-        Row: Property;
-        Insert: PropertyInsert;
-        Update: PropertyUpdate;
-        Relationships: [];
-      };
-      owners: {
-        Row: Owner;
-        Insert: OwnerInsert;
-        Update: OwnerUpdate;
-        Relationships: [];
-      };
-      tenants: {
-        Row: Tenant;
-        Insert: TenantInsert;
-        Update: TenantUpdate;
-        Relationships: [];
-      };
-    };
-    Views: Record<string, never>;
-    Functions: Record<string, never>;
-    Enums: Record<string, never>;
-    CompositeTypes: Record<string, never>;
+import type { Database as GeneratedDatabase } from './database.generated';
+
+type GeneratedTables = GeneratedDatabase['public']['Tables'];
+
+type DomainTable<Table extends keyof GeneratedTables, Row, Insert, Update> =
+  Omit<GeneratedTables[Table], 'Row' | 'Insert' | 'Update'> & {
+    Row: Row & GeneratedTables[Table]['Row'];
+    Insert: Insert & GeneratedTables[Table]['Insert'];
+    Update: Update & GeneratedTables[Table]['Update'];
   };
-}
+
+export type Database = {
+  public: Omit<GeneratedDatabase['public'], 'Tables'> & {
+    Tables: {
+      profiles: GeneratedTables['profiles'];
+      owners: DomainTable<'owners', Owner, OwnerInsert, OwnerUpdate>;
+      properties: DomainTable<'properties', Property, PropertyInsert, PropertyUpdate>;
+      tenants: DomainTable<'tenants', Tenant, TenantInsert, TenantUpdate>;
+    };
+  };
+};
 
 // ==============================================================================
 // 6. QUERY & FILTER HELPERS

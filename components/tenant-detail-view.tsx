@@ -1,5 +1,7 @@
 'use client';
 
+import { phoneLinkDigits } from '@/lib/phone';
+
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -51,8 +53,7 @@ export function TenantDetailView({
   const [followUpDate, setFollowUpDate] = useState<string>(initialTenant.next_follow_up || '');
   const [isUpdatingFollowUp, setIsUpdatingFollowUp] = useState(false);
 
-  const getCleanPhone = (phone: string) => phone.replace(/\D/g, '');
-  const cleanPhone = getCleanPhone(tenant.contact);
+  const cleanPhone = phoneLinkDigits(tenant.contact);
 
   const todayStr = new Date().toISOString().split('T')[0];
   const followUp = tenant.next_follow_up;
@@ -556,7 +557,7 @@ export function TenantDetailView({
             </div>
           ) : (
             matchingProperties.map(({ property, result }) => {
-              const ownerCleanPhone = getCleanPhone(property.owner_contact);
+              const ownerCleanPhone = phoneLinkDigits(property.owner_contact);
               const ownerWaUrl = `https://wa.me/${ownerCleanPhone}?text=Hi%20${encodeURIComponent(property.owner_name)},%20I%20have%20a%20prospective%20tenant%20(${encodeURIComponent(tenant.name)})%20interested%20in%20your%20${encodeURIComponent(property.type)}%20at%20${encodeURIComponent(property.location)}.`;
 
               return (

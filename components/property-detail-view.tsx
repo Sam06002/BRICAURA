@@ -1,5 +1,7 @@
 'use client';
 
+import { phoneLinkDigits } from '@/lib/phone';
+
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -54,8 +56,7 @@ export function PropertyDetailView({
   const [, startTransition] = useTransition();
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
 
-  const getCleanPhone = (phone: string) => phone.replace(/\D/g, '');
-  const cleanPhone = getCleanPhone(property.owner_contact);
+  const cleanPhone = phoneLinkDigits(property.owner_contact);
 
   // Status Change
   const handleStatusChange = (newStatus: PropertyStatus) => {
@@ -468,7 +469,7 @@ export function PropertyDetailView({
             </div>
           ) : (
             matchingTenants.map(({ tenant, result }) => {
-              const tenantCleanPhone = getCleanPhone(tenant.contact);
+              const tenantCleanPhone = phoneLinkDigits(tenant.contact);
               const tenantWaUrl = `https://wa.me/${tenantCleanPhone}?text=Hi%20${encodeURIComponent(tenant.name)},%20I%20found%20a%20great%20${encodeURIComponent(property.type)}%20property%20at%20${encodeURIComponent(property.location)}%20for%20${encodeURIComponent(formatCurrency(Number(property.rent)))}/mo%20that%20matches%20your%20requirements!`;
 
               return (

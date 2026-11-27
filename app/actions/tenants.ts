@@ -1,7 +1,8 @@
 'use server';
 
-import { tenantFormSchema } from '@/lib/validations/tenant';
+import { tenantFormSchema, tenantUpdateSchema } from '@/lib/validations/tenant';
 import { readAllPages } from '@/lib/supabase/read-all-pages';
+import { databaseActionError } from '@/lib/supabase/action-error';
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
 import type { Tenant, TenantInsert } from '@/types';
@@ -33,7 +34,7 @@ export async function getTenantById(id: string): Promise<Tenant | null> {
   return data as Tenant;
 }
 
-export async function createTenant(payload: Omit<TenantInsert, 'created_by'>) {
+export async function createTenant(payload: Omit<TenantInsert, 'created_by'>): Promise<{ data?: Tenant; error?: string }> {
   const parsed = tenantFormSchema.safeParse(payload);
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   payload = parsed.data;
@@ -59,7 +60,7 @@ export async function createTenant(payload: Omit<TenantInsert, 'created_by'>) {
     .single();
 
   if (error) {
-    return { error: error.message };
+    return databaseActionError('tenants.create', error);
   }
 
   revalidatePath('/tenants');
@@ -68,8 +69,8 @@ export async function createTenant(payload: Omit<TenantInsert, 'created_by'>) {
   return { data: data as Tenant };
 }
 
-export async function updateTenant(id: string, updates: Partial<Tenant>) {
-  const parsed = tenantFormSchema.partial().safeParse(updates);
+export async function updateTenant(id: string, updates: Partial<Tenant>): Promise<{ success?: boolean; error?: string }> {
+  const parsed = tenantUpdateSchema.safeParse(updates);
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   // Zod can apply defaults for omitted fields even on a partial schema.
   updates = Object.fromEntries(
@@ -83,7 +84,7 @@ export async function updateTenant(id: string, updates: Partial<Tenant>) {
     .eq('id', id).select('id').maybeSingle();
 
   if (error) {
-    return { error: error.message };
+    return databaseActionError('tenants.update', error);
   }
 
   if (!data) return { error: 'Tenant could not be found.' };
@@ -95,12 +96,12 @@ export async function updateTenant(id: string, updates: Partial<Tenant>) {
   return { success: true };
 }
 
-export async function deleteTenant(id: string) {
+export async function deleteTenant(id: string): Promise<{ success?: boolean; error?: string }> {
   const supabase = await createClient();
   const { data, error } = await supabase.from('tenants').delete().eq('id', id).select('id').maybeSingle();
 
   if (error) {
-    return { error: error.message };
+    return databaseActionError('tenants.delete', error);
   }
 
   if (!data) return { error: 'Tenant could not be found.' };

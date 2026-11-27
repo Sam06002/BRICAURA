@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { normalizePhone } from '@/lib/phone';
 import { propertyTypeSchema } from './property';
 
 export const tenantStatusSchema = z.enum([
@@ -16,9 +17,9 @@ export const furnishingPreferenceSchema = z.enum([
   'Any',
 ]);
 
-export const tenantFormSchema = z.object({
+export const tenantFieldsSchema = z.object({
   name: z.string().min(2, 'Tenant name is required'),
-  contact: z.string().min(10, 'Valid contact number is required'),
+  contact: z.string().min(10, 'Valid contact number is required').transform(normalizePhone),
   budget_min: z.number().min(0, 'Minimum budget must be positive'),
   budget_max: z.number().min(0, 'Maximum budget must be positive'),
   preferred_locations: z.array(z.string()).min(1, 'At least one preferred location is required'),
@@ -38,5 +39,15 @@ export const tenantFormSchema = z.object({
   status: tenantStatusSchema.default('New'),
   notes: z.string().nullable().optional(),
 });
+
+export const tenantFormSchema = tenantFieldsSchema.refine(
+  tenant => tenant.budget_max >= tenant.budget_min,
+  { path: ['budget_max'], message: 'Maximum budget must be at least the minimum budget' },
+);
+
+export const tenantUpdateSchema = tenantFieldsSchema.partial().refine(
+  tenant => tenant.budget_min === undefined || tenant.budget_max === undefined || tenant.budget_max >= tenant.budget_min,
+  { path: ['budget_max'], message: 'Maximum budget must be at least the minimum budget' },
+);
 
 export type TenantFormData = z.infer<typeof tenantFormSchema>;

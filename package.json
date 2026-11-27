@@ -8,7 +8,9 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test tests/*.test.ts"
+    "test": "tsx --test tests/*.test.ts",
+    "test:browser": "playwright test",
+    "benchmark": "tsx scripts/benchmark.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -19,6 +21,7 @@
     "clsx": "^2.1.1",
     "cn": "^0.4.0",
     "date-fns": "^4.4.0",
+    "libphonenumber-js": "^1.13.17",
     "lucide-react": "^1.70.0",
     "next": "15.5.29",
     "react": "19.1.0",
@@ -30,6 +33,7 @@
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",
+    "@playwright/test": "^1.65.1",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",

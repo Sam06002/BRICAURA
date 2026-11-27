@@ -333,3 +333,52 @@ export function getMatchesForProperty(
     .filter((item) => item.result.score >= minScore)
     .sort((a, b) => b.result.score - a.result.score);
 }
+
+export type MatchRequirements = {
+  propertyType?: boolean;
+  maximumRent?: boolean;
+  moveInDate?: boolean;
+};
+
+export function satisfiesMatchRequirements(tenant: Tenant, property: Property, requirements: MatchRequirements): boolean {
+  return (!requirements.propertyType || tenant.preferred_type.length === 0 || tenant.preferred_type.includes(property.type))
+    && (!requirements.maximumRent || property.rent <= tenant.budget_max)
+    && (!requirements.moveInDate || property.is_immediate || property.available_from <= tenant.move_in_date);
+}
+
+export function buildMatchIndex(tenants: Tenant[], properties: Property[], requirements: MatchRequirements = {}, minScore = 50) {
+  const activeTenants = tenants.filter(tenant => tenant.status !== 'Closed' && tenant.status !== 'Lost');
+  const availableProperties = properties.filter(property => property.status !== 'Rented');
+  const propertiesByType = new Map<Property['type'], Property[]>();
+  for (const property of availableProperties) {
+    const group = propertiesByType.get(property.type) ?? [];
+    group.push(property);
+    propertiesByType.set(property.type, group);
+  }
+
+  const byTenant = new Map<string, TenantWithMatches['matches']>();
+  const byProperty = new Map<string, PropertyWithMatches['matches']>();
+  for (const tenant of activeTenants) {
+    const candidates = (requirements.propertyType || minScore > 75) && tenant.preferred_type.length
+      ? [...new Set(tenant.preferred_type)].flatMap(type => propertiesByType.get(type) ?? [])
+      : availableProperties;
+
+    for (const property of candidates) {
+      if (!satisfiesMatchRequirements(tenant, property, requirements)) continue;
+      if (minScore > 65 && property.rent > tenant.budget_max * 1.1) continue;
+      const result = calculateMatchScore(tenant, property);
+      if (result.score < minScore) continue;
+
+      const tenantMatches = byTenant.get(tenant.id) ?? [];
+      tenantMatches.push({ property, result });
+      byTenant.set(tenant.id, tenantMatches);
+
+      const propertyMatches = byProperty.get(property.id) ?? [];
+      propertyMatches.push({ tenant, result });
+      byProperty.set(property.id, propertyMatches);
+    }
+  }
+  for (const matches of byTenant.values()) matches.sort((a, b) => b.result.score - a.result.score);
+  for (const matches of byProperty.values()) matches.sort((a, b) => b.result.score - a.result.score);
+  return { activeTenants, availableProperties, byTenant, byProperty };
+}

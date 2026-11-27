@@ -256,6 +256,7 @@ export function AddTenantDialog({ onTenantAdded }: AddTenantDialogProps) {
                     <button
                       key={t}
                       type="button"
+                      aria-pressed={isSelected}
                       onClick={() => toggleType(t)}
                       className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
                         isSelected

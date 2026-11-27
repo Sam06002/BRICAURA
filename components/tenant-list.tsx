@@ -1,5 +1,7 @@
 'use client';
 
+import { phoneLinkDigits } from '@/lib/phone';
+
 import { useState, useTransition } from 'react';
 import { Tenant, TenantStatus, PropertyType } from '@/types';
 import { updateTenant, deleteTenant } from '@/app/actions/tenants';
@@ -72,7 +74,6 @@ export function TenantList({ initialTenants }: TenantListProps) {
     setEditingTenant(null);
   };
 
-  const getCleanPhone = (phone: string) => phone.replace(/\D/g, '');
 
   const getStatusColor = (status: TenantStatus) => {
     switch (status) {
@@ -163,7 +164,7 @@ export function TenantList({ initialTenants }: TenantListProps) {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filtered.map((tenant) => {
-            const cleanPhone = getCleanPhone(tenant.contact);
+            const cleanPhone = phoneLinkDigits(tenant.contact);
             const waUrl = `https://wa.me/${cleanPhone}?text=Hi%20${encodeURIComponent(tenant.name)},%20I%20have%20an%20update%20regarding%20your%20property%20requirements%20(${encodeURIComponent(tenant.preferred_type.join(', '))})%20on%20BRICAURA.`;
 
             return (

@@ -1,5 +1,7 @@
 'use client';
 
+import { phoneLinkDigits } from '@/lib/phone';
+
 import { useState, useTransition } from 'react';
 import Link from 'next/link';
 import type { OwnerWithStats } from '@/types';
@@ -36,7 +38,6 @@ export function OwnerList({ initialOwners }: OwnerListProps) {
     setOwners(initialOwners);
   }
 
-  const getCleanPhone = (phone: string) => phone.replace(/\D/g, '');
 
   const handleDelete = (id: string) => {
     if (
@@ -94,7 +95,7 @@ export function OwnerList({ initialOwners }: OwnerListProps) {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filtered.map((owner) => {
-            const cleanPhone = getCleanPhone(owner.phone);
+            const cleanPhone = phoneLinkDigits(owner.phone);
             const waUrl = `https://wa.me/${cleanPhone}?text=Hi%20${encodeURIComponent(owner.name)},%20following%20up%20regarding%20your%20property%20listing%20with%20BRICAURA.`;
 
             return (

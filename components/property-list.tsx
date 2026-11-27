@@ -1,5 +1,7 @@
 'use client';
 
+import { phoneLinkDigits } from '@/lib/phone';
+
 import { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { Property, PropertyStatus } from '@/types';
@@ -105,7 +107,6 @@ export function PropertyList({ initialProperties }: PropertyListProps) {
     }
   };
 
-  const getCleanPhone = (phone: string) => phone.replace(/\D/g, '');
 
   return (
     <div className="space-y-6">
@@ -162,7 +163,7 @@ export function PropertyList({ initialProperties }: PropertyListProps) {
           {filtered.map((property) => {
             const hasPhotos = property.photo_source_type && property.photo_source_type !== 'None';
             const isWhatsApp = property.photo_source_type === 'WhatsApp';
-            const cleanPhone = getCleanPhone(property.owner_contact);
+            const cleanPhone = phoneLinkDigits(property.owner_contact);
             const waUrl = isWhatsApp
               ? property.photo_link && property.photo_link.startsWith('http')
                 ? property.photo_link

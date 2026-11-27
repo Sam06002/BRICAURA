@@ -2,6 +2,7 @@
 
 import { ownerFormSchema } from '@/lib/validations/owner';
 import { readAllPages } from '@/lib/supabase/read-all-pages';
+import { databaseActionError } from '@/lib/supabase/action-error';
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
 import type { Owner, OwnerInsert, OwnerWithStats, Property } from '@/types';
@@ -73,7 +74,7 @@ export async function getOwnerById(
   };
 }
 
-export async function createOwner(payload: Omit<OwnerInsert, 'created_by'>) {
+export async function createOwner(payload: Omit<OwnerInsert, 'created_by'>): Promise<{ data?: Owner; error?: string }> {
   const parsed = ownerFormSchema.safeParse(payload);
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   payload = parsed.data;
@@ -99,7 +100,7 @@ export async function createOwner(payload: Omit<OwnerInsert, 'created_by'>) {
     .single();
 
   if (error) {
-    return { error: error.code === '23505' ? 'An owner with this phone number already exists.' : error.message };
+    return databaseActionError('owners.create', error, { '23505': 'An owner with this phone number already exists.' });
   }
 
   revalidatePath('/owners');
@@ -107,7 +108,7 @@ export async function createOwner(payload: Omit<OwnerInsert, 'created_by'>) {
   return { data: data as Owner };
 }
 
-export async function updateOwner(id: string, updates: Partial<Owner>) {
+export async function updateOwner(id: string, updates: Partial<Owner>): Promise<{ success?: boolean; error?: string }> {
   const parsed = ownerFormSchema.partial().safeParse(updates);
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   // Zod can apply defaults for omitted fields even on a partial schema.
@@ -123,7 +124,7 @@ export async function updateOwner(id: string, updates: Partial<Owner>) {
     .eq('id', id).select('id').maybeSingle();
 
   if (error) {
-    return { error: error.code === '23505' ? 'An owner with this phone number already exists.' : error.message };
+    return databaseActionError('owners.update', error, { '23505': 'An owner with this phone number already exists.' });
   }
 
   if (!data) return { error: 'Owner could not be found.' };
@@ -135,12 +136,12 @@ export async function updateOwner(id: string, updates: Partial<Owner>) {
   return { success: true };
 }
 
-export async function deleteOwner(id: string) {
+export async function deleteOwner(id: string): Promise<{ success?: boolean; error?: string }> {
   const supabase = await createClient();
   const { data, error } = await supabase.from('owners').delete().eq('id', id).select('id').maybeSingle();
 
   if (error) {
-    return { error: error.message };
+    return databaseActionError('owners.delete', error);
   }
 
   if (!data) return { error: 'Owner could not be found.' };

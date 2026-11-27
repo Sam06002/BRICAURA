@@ -1,5 +1,7 @@
 'use client';
 
+import { phoneLinkDigits } from '@/lib/phone';
+
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -35,7 +37,7 @@ export function OwnerDetailView({ initialOwner, properties }: OwnerDetailViewPro
   const [isEditing, setIsEditing] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const cleanPhone = owner.phone.replace(/\D/g, '');
+  const cleanPhone = phoneLinkDigits(owner.phone);
   const waUrl = `https://wa.me/${cleanPhone}?text=Hi%20${encodeURIComponent(owner.name)},%20following%20up%20regarding%20your%20property%20listing%20with%20BRICAURA.`;
 
   const handleDelete = async () => {
