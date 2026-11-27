@@ -57,24 +57,25 @@ export default async function DashboardPage() {
   const negotiatingTenants = tenants.filter((t) => t.status === 'Negotiating');
 
   // Count strong tenant <-> property pairs (score >= 70, property Available, tenant not Closed/Lost)
-  const strongMatches: StrongMatchItem[] = [];
+  let strongMatchCount = 0;
+  const topMatches: StrongMatchItem[] = [];
   for (const tenant of openTenants) {
     for (const property of availableProps) {
       const matchResult = calculateMatchScore(tenant, property);
       if (matchResult.score >= 70) {
-        strongMatches.push({
+        strongMatchCount++;
+        if (topMatches.length === 5 && matchResult.score <= topMatches[4].score) continue;
+        topMatches.push({
           tenant,
           property,
           score: matchResult.score,
           tierLabel: matchResult.tierLabel,
         });
+        topMatches.sort((a, b) => b.score - a.score);
+        if (topMatches.length > 5) topMatches.pop();
       }
     }
   }
-
-  // Sort matches descending by score
-  strongMatches.sort((a, b) => b.score - a.score);
-  const topMatches = strongMatches.slice(0, 5);
 
   // --------------------------------------------------------------------------
   // 2. Needs Attention List (Max 5 rows)
@@ -335,7 +336,7 @@ export default async function DashboardPage() {
             </CardHeader>
             <CardContent className="p-4 pt-0">
               <div className="text-2xl font-bold text-indigo-600 dark:text-indigo-400">
-                {strongMatches.length}
+                {strongMatchCount}
               </div>
               <p className="text-[11px] text-slate-400 mt-0.5 flex items-center gap-1">
                 <span>Score ≥ 70%</span>
@@ -542,7 +543,7 @@ export default async function DashboardPage() {
 
           {topMatches.length > 0 && (
             <div className="p-3 bg-slate-50/60 dark:bg-slate-900/60 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500">
-              <span>Showing top {topMatches.length} matches of {strongMatches.length}</span>
+              <span>Showing top {topMatches.length} matches of {strongMatchCount}</span>
               <Link href="/matching" className="text-indigo-600 dark:text-indigo-400 font-medium hover:underline inline-flex items-center gap-1">
                 View all in Matchmaker →
               </Link>

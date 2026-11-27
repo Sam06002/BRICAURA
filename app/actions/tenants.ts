@@ -1,22 +1,19 @@
 'use server';
 
+import { tenantFormSchema } from '@/lib/validations/tenant';
+import { readAllPages } from '@/lib/supabase/read-all-pages';
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
 import type { Tenant, TenantInsert } from '@/types';
 
 export async function getTenants() {
   const supabase = await createClient();
-  const { data, error } = await supabase
+  return readAllPages<Tenant>('tenants', (from, to) => supabase
     .from('tenants')
     .select('*')
-    .order('created_at', { ascending: false });
-
-  if (error) {
-    console.error('Error fetching tenants:', error);
-    return [];
-  }
-
-  return (data as Tenant[]) || [];
+    .order('created_at', { ascending: false })
+    .order('id')
+    .range(from, to));
 }
 
 export async function getTenantById(id: string): Promise<Tenant | null> {
@@ -27,14 +24,20 @@ export async function getTenantById(id: string): Promise<Tenant | null> {
     .eq('id', id)
     .maybeSingle();
 
-  if (error || !data) {
-    return null;
+  if (error) {
+    console.error('Error fetching tenants:', error.code);
+    throw new Error('Unable to load tenants.');
   }
+  if (!data) return null;
 
   return data as Tenant;
 }
 
 export async function createTenant(payload: Omit<TenantInsert, 'created_by'>) {
+  const parsed = tenantFormSchema.safeParse(payload);
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  payload = parsed.data;
+
   const supabase = await createClient();
   const {
     data: { user },
@@ -66,15 +69,24 @@ export async function createTenant(payload: Omit<TenantInsert, 'created_by'>) {
 }
 
 export async function updateTenant(id: string, updates: Partial<Tenant>) {
+  const parsed = tenantFormSchema.partial().safeParse(updates);
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  // Zod can apply defaults for omitted fields even on a partial schema.
+  updates = Object.fromEntries(
+    Object.entries(parsed.data).filter(([field]) => Object.hasOwn(updates, field))
+  );
+
   const supabase = await createClient();
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('tenants')
     .update(updates)
-    .eq('id', id);
+    .eq('id', id).select('id').maybeSingle();
 
   if (error) {
     return { error: error.message };
   }
+
+  if (!data) return { error: 'Tenant could not be found.' };
 
   revalidatePath('/tenants');
   revalidatePath(`/tenants/${id}`);
@@ -85,11 +97,13 @@ export async function updateTenant(id: string, updates: Partial<Tenant>) {
 
 export async function deleteTenant(id: string) {
   const supabase = await createClient();
-  const { error } = await supabase.from('tenants').delete().eq('id', id);
+  const { data, error } = await supabase.from('tenants').delete().eq('id', id).select('id').maybeSingle();
 
   if (error) {
     return { error: error.message };
   }
+
+  if (!data) return { error: 'Tenant could not be found.' };
 
   revalidatePath('/tenants');
   revalidatePath(`/tenants/${id}`);

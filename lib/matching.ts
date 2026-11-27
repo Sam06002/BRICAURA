@@ -37,6 +37,10 @@ export interface PropertyWithMatches {
   }>;
 }
 
+function normalizeLocality(value: string): string {
+  return value.toLowerCase().replace(new RegExp('[^\\p{L}\\p{N}]+', 'gu'), ' ').trim();
+}
+
 /**
  * Enhanced compatibility calculation between a tenant requirement and a property listing
  */
@@ -58,6 +62,13 @@ export function calculateMatchScore(tenant: Tenant, property: Property): MatchRe
       positive: true,
       category: 'budget',
     });
+  } else if (rent < minBudget) {
+    budgetScore = 30;
+    reasons.push({
+      text: `Rent is ${formatCurrency(minBudget - rent)} below minimum budget (cost saving)`,
+      positive: true,
+      category: 'budget',
+    });
   } else if (rent <= maxBudget * 1.05) {
     budgetScore = 25;
     reasons.push({
@@ -70,13 +81,6 @@ export function calculateMatchScore(tenant: Tenant, property: Property): MatchRe
     reasons.push({
       text: `Rent (${formatCurrency(rent)}) is within 10% above budget limit`,
       positive: false,
-      category: 'budget',
-    });
-  } else if (rent < minBudget) {
-    budgetScore = 30;
-    reasons.push({
-      text: `Rent is ${formatCurrency(minBudget - rent)} below minimum budget (cost saving)`,
-      positive: true,
       category: 'budget',
     });
   } else {
@@ -92,7 +96,7 @@ export function calculateMatchScore(tenant: Tenant, property: Property): MatchRe
   // 2. Location Compatibility (Max 30 points)
   // --------------------------------------------------------------------------
   let locationScore = 0;
-  const propLocClean = property.location.toLowerCase().trim();
+  const propLocClean = normalizeLocality(property.location);
 
   // Check if tenant has 'Any' in preferred locations
   const hasAnyLocation = tenant.preferred_locations.some(
@@ -112,14 +116,14 @@ export function calculateMatchScore(tenant: Tenant, property: Property): MatchRe
     let isExact = false;
 
     for (const pref of tenant.preferred_locations) {
-      const cleanPref = pref.toLowerCase().trim();
+      const cleanPref = normalizeLocality(pref);
       if (!cleanPref) continue;
 
       if (propLocClean === cleanPref) {
         matchedArea = pref;
         isExact = true;
         break;
-      } else if (propLocClean.includes(cleanPref) || cleanPref.includes(propLocClean)) {
+      } else if (propLocClean && (" " + propLocClean + " ").includes(" " + cleanPref + " ")) {
         matchedArea = pref;
       }
     }
@@ -298,6 +302,8 @@ export function getMatchesForTenant(
   properties: Property[],
   minScore = 50
 ): Array<{ property: Property; result: MatchResult }> {
+  if (tenant.status === 'Closed' || tenant.status === 'Lost') return [];
+
   return properties
     .filter((p) => p.status === 'Available' || p.status === 'Under Discussion')
     .map((property) => ({
@@ -316,6 +322,8 @@ export function getMatchesForProperty(
   tenants: Tenant[],
   minScore = 50
 ): Array<{ tenant: Tenant; result: MatchResult }> {
+  if (property.status === 'Rented') return [];
+
   return tenants
     .filter((t) => t.status !== 'Closed' && t.status !== 'Lost')
     .map((tenant) => ({

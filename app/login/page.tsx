@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
@@ -64,6 +65,7 @@ export default function LoginPage() {
         email: signupEmail,
         password: signupPassword,
         options: {
+          emailRedirectTo: new URL('/auth/callback', window.location.origin).href,
           data: {
             full_name: fullName,
             agency_name: agencyName,
@@ -115,6 +117,9 @@ export default function LoginPage() {
               </TabsList>
             </CardHeader>
 
+            <div className="px-6 pb-3 text-sm">
+              <Link href="/forgot-password" className="text-indigo-700 underline dark:text-indigo-300">Forgot your password?</Link>
+            </div>
             {/* Error & Success Messages */}
             {errorMessage && (
               <div className="mx-6 mb-4 p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 flex items-start gap-2 text-rose-700 dark:text-rose-300 text-xs">

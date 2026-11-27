@@ -1,44 +1,30 @@
 'use server';
 
+import { ownerFormSchema } from '@/lib/validations/owner';
+import { readAllPages } from '@/lib/supabase/read-all-pages';
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
 import type { Owner, OwnerInsert, OwnerWithStats, Property } from '@/types';
 
-function normalizePhone(phone: string): string {
-  const digits = phone.replace(/\D/g, '');
-  return digits.length > 0 ? digits : phone.trim().toLowerCase();
-}
-
 export async function getOwners(): Promise<Owner[]> {
   const supabase = await createClient();
-  const { data, error } = await supabase
+  return readAllPages<Owner>('owners', (from, to) => supabase
     .from('owners')
     .select('*')
-    .order('name', { ascending: true });
-
-  if (error) {
-    console.error('Error fetching owners:', error);
-    return [];
-  }
-
-  return (data as Owner[]) || [];
+    .order('name')
+    .order('id')
+    .range(from, to));
 }
 
 export async function getOwnersWithStats(): Promise<OwnerWithStats[]> {
   const supabase = await createClient();
 
-  const [ownersRes, propertiesRes] = await Promise.all([
-    supabase.from('owners').select('*').order('created_at', { ascending: false }),
-    supabase.from('properties').select('id, owner_id, status'),
+  const [owners, properties] = await Promise.all([
+    readAllPages<Owner>('owners', (from, to) => supabase.from('owners').select('*')
+      .order('created_at', { ascending: false }).order('id').range(from, to)),
+    readAllPages<Pick<Property, 'owner_id' | 'status'>>('owner property counts', (from, to) => supabase
+      .from('properties').select('owner_id, status').order('id').range(from, to)),
   ]);
-
-  if (ownersRes.error) {
-    console.error('Error fetching owners:', ownersRes.error);
-    return [];
-  }
-
-  const owners = (ownersRes.data as Owner[]) || [];
-  const properties = (propertiesRes.data as Array<{ id: string; owner_id: string | null; status: string }>) || [];
 
   const countsByOwner = new Map<string, { total: number; available: number }>();
   for (const prop of properties) {
@@ -75,9 +61,11 @@ export async function getOwnerById(
       .order('created_at', { ascending: false }),
   ]);
 
-  if (ownerRes.error || !ownerRes.data) {
-    return null;
+  if (ownerRes.error || propertiesRes.error) {
+    console.error('Error fetching owner details:', ownerRes.error?.code ?? propertiesRes.error?.code);
+    throw new Error('Unable to load owner details.');
   }
+  if (!ownerRes.data) return null;
 
   return {
     owner: ownerRes.data as Owner,
@@ -86,6 +74,10 @@ export async function getOwnerById(
 }
 
 export async function createOwner(payload: Omit<OwnerInsert, 'created_by'>) {
+  const parsed = ownerFormSchema.safeParse(payload);
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  payload = parsed.data;
+
   const supabase = await createClient();
   const {
     data: { user },
@@ -93,17 +85,6 @@ export async function createOwner(payload: Omit<OwnerInsert, 'created_by'>) {
 
   if (!user) {
     return { error: 'Authentication required' };
-  }
-
-  // Duplicate check by normalized phone for this user
-  const targetPhone = normalizePhone(payload.phone);
-  const { data: existingOwners } = await supabase.from('owners').select('id, phone');
-  const duplicate = (existingOwners as Array<{ id: string; phone: string }> | null)?.find(
-    (o) => normalizePhone(o.phone) === targetPhone
-  );
-
-  if (duplicate) {
-    return { error: 'An owner with this phone number already exists.' };
   }
 
   const { data, error } = await supabase
@@ -118,7 +99,7 @@ export async function createOwner(payload: Omit<OwnerInsert, 'created_by'>) {
     .single();
 
   if (error) {
-    return { error: error.message };
+    return { error: error.code === '23505' ? 'An owner with this phone number already exists.' : error.message };
   }
 
   revalidatePath('/owners');
@@ -127,44 +108,25 @@ export async function createOwner(payload: Omit<OwnerInsert, 'created_by'>) {
 }
 
 export async function updateOwner(id: string, updates: Partial<Owner>) {
+  const parsed = ownerFormSchema.partial().safeParse(updates);
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  // Zod can apply defaults for omitted fields even on a partial schema.
+  updates = Object.fromEntries(
+    Object.entries(parsed.data).filter(([field]) => Object.hasOwn(updates, field))
+  );
+
   const supabase = await createClient();
 
-  if (updates.phone) {
-    const targetPhone = normalizePhone(updates.phone);
-    const { data: existingOwners } = await supabase
-      .from('owners')
-      .select('id, phone')
-      .neq('id', id);
-
-    const duplicate = (existingOwners as Array<{ id: string; phone: string }> | null)?.find(
-      (o) => normalizePhone(o.phone) === targetPhone
-    );
-
-    if (duplicate) {
-      return { error: 'Another owner with this phone number already exists.' };
-    }
-  }
-
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('owners')
     .update(updates)
-    .eq('id', id);
+    .eq('id', id).select('id').maybeSingle();
 
   if (error) {
-    return { error: error.message };
+    return { error: error.code === '23505' ? 'An owner with this phone number already exists.' : error.message };
   }
 
-  // Keep denormalized owner_name and owner_contact on linked properties in sync
-  const propertySync: Partial<Property> = {};
-  if (updates.name !== undefined) propertySync.owner_name = updates.name;
-  if (updates.phone !== undefined) propertySync.owner_contact = updates.phone;
-
-  if (Object.keys(propertySync).length > 0) {
-    await supabase
-      .from('properties')
-      .update(propertySync)
-      .eq('owner_id', id);
-  }
+  if (!data) return { error: 'Owner could not be found.' };
 
   revalidatePath('/owners');
   revalidatePath(`/owners/${id}`);
@@ -175,11 +137,13 @@ export async function updateOwner(id: string, updates: Partial<Owner>) {
 
 export async function deleteOwner(id: string) {
   const supabase = await createClient();
-  const { error } = await supabase.from('owners').delete().eq('id', id);
+  const { data, error } = await supabase.from('owners').delete().eq('id', id).select('id').maybeSingle();
 
   if (error) {
     return { error: error.message };
   }
+
+  if (!data) return { error: 'Owner could not be found.' };
 
   revalidatePath('/owners');
   revalidatePath('/properties');
