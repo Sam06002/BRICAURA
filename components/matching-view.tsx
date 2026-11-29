@@ -1,623 +1,157 @@
 'use client';
 
-import { phoneLinkDigits } from '@/lib/phone';
-
-import { useMemo, useState } from 'react';
-import type { Property, Tenant } from '@/types';
-import {
-  buildMatchIndex,
-  type MatchRequirements,
-  MatchResult,
-} from '@/lib/matching';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { formatCurrency } from '@/utils';
-import {
-  Sparkles,
-  Users,
-  Building2,
-  MapPin,
-  CheckCircle2,
-  AlertTriangle,
-  Phone,
-  MessageCircle,
-  ExternalLink,
-  Search,
-  ChevronDown,
-  ChevronUp,
-  SlidersHorizontal,
-} from 'lucide-react';
 import Link from 'next/link';
+import { useEffect, useMemo, useState, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
+import { saveFollowUp } from '@/app/actions/follow-up';
+import { getMatchesForTenant, type MatchResult } from '@/lib/matching';
+import { normalizePhone } from '@/lib/phone';
+import type { Property, Tenant } from '@/types';
+import { formatCurrency } from '@/utils';
+import { useWorkspaceAccount } from './dashboard-shell';
+import { PageControlBar } from './page-control-bar';
+import { Button } from './ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog';
+import { Input } from './ui/input';
+import { Label } from './ui/label';
 
-interface MatchingViewProps {
-  properties: Property[];
-  tenants: Tenant[];
+function reasonLine(result: MatchResult) {
+  const { budget, location, furnishing } = result.scoreBreakdown;
+  return [
+    budget >= 30 ? 'Budget fit' : budget > 0 ? 'Slightly over budget' : 'Over budget',
+    location === 20 ? 'Flexible location' : location > 0 ? 'Area match' : 'Area mismatch',
+    furnishing === 10 ? 'Furnishing fit' : furnishing === 8 ? 'Higher furnishing' : 'Furnishing mismatch',
+  ].join(', ');
 }
 
-export function MatchingView({ properties, tenants }: MatchingViewProps) {
-  const [mode, setMode] = useState<'tenant-to-property' | 'property-to-tenant'>('tenant-to-property');
+function whatsappLink(tenant: Tenant, property: Property) {
+  const phone = normalizePhone(tenant.contact);
+  const recipient = /^\+\d{7,15}$/.test(phone) ? phone.slice(1) : '';
+  const draft = `Hi ${tenant.name}, I found a ${property.type} rental at ${property.location} for ${formatCurrency(property.rent)}/month. Would you like to schedule a visit?`;
+  return 'https://wa.me/' + recipient + '?text=' + encodeURIComponent(draft);
+}
+
+export function MatchingView({ properties, tenants }: { properties: Property[]; tenants: Tenant[] }) {
+  const router = useRouter();
+  const account = useWorkspaceAccount();
+  const storageKey = 'bricaura.dismissedMatches.' + account;
+  const [selected, setSelected] = useState<string>();
   const [search, setSearch] = useState('');
-  const [minScoreFilter, setMinScoreFilter] = useState<number>(50);
-  const [expandedCards, setExpandedCards] = useState<Record<string, boolean>>({});
+  const [dismissed, setDismissed] = useState<string[]>([]);
+  const [visit, setVisit] = useState<{ tenant: Tenant; property: Property }>();
+  const [notice, setNotice] = useState('');
+  const [visitError, setVisitError] = useState('');
+  const [pending, startTransition] = useTransition();
 
-  const [requirements, setRequirements] = useState<MatchRequirements>({});
-  const { activeTenants, availableProperties, byTenant, byProperty } = useMemo(
-    () => buildMatchIndex(tenants, properties, requirements),
-    [tenants, properties, requirements],
-  );
-
-  const toggleExpanded = (id: string) => {
-    setExpandedCards((prev) => ({ ...prev, [id]: !prev[id] }));
-  };
-
-
-  const getTierBadge = (result: MatchResult) => {
-    switch (result.tier) {
-      case 'EXCELLENT':
-        return (
-          <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-            <Sparkles className="w-3 h-3 text-emerald-600" />
-            {result.score}% {result.tierLabel}
-          </span>
-        );
-      case 'GOOD':
-        return (
-          <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 dark:bg-indigo-950/80 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
-            {result.score}% {result.tierLabel}
-          </span>
-        );
-      default:
-        return (
-          <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-            {result.score}% {result.tierLabel}
-          </span>
-        );
+  useEffect(() => {
+    try {
+      const value: unknown = JSON.parse(localStorage.getItem(storageKey) ?? '[]');
+      setDismissed(Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : []);
+    } catch {
+      setDismissed([]);
     }
-  };
+  }, [storageKey]);
 
-  // 1. Data for Tenant -> Properties mode
-  const tenantMatches = activeTenants
-    .map((tenant) => {
-      const matches = (byTenant.get(tenant.id) ?? []).filter(match => match.result.score >= minScoreFilter);
-      return { tenant, matches };
-    })
-    .filter(({ tenant, matches }) => {
-      if (matches.length === 0) return false;
-      if (search === '') return true;
-      const q = search.toLowerCase();
-      return (
-        tenant.name.toLowerCase().includes(q) ||
-        tenant.contact.toLowerCase().includes(q) ||
-        tenant.preferred_locations.some((l) => l.toLowerCase().includes(q)) ||
-        matches.some((m) => m.property.location.toLowerCase().includes(q))
-      );
-    });
+  const availableTenants = tenants.filter(tenant => tenant.status !== 'Closed' && tenant.status !== 'Lost');
+  const visibleTenants = availableTenants.filter(tenant => tenant.name.toLowerCase().includes(search.trim().toLowerCase()));
+  const tenant = visibleTenants.find(tenant => tenant.id === selected) ?? visibleTenants[0];
+  const ranked = useMemo(() => tenant ? getMatchesForTenant(tenant, properties) : [], [tenant, properties]);
+  const prefix = tenant ? tenant.id + ':' : '';
+  const visibleMatches = ranked.filter(({ property }) => !dismissed.includes(prefix + property.id));
 
-  // 2. Data for Property -> Tenants mode
-  const propertyMatches = availableProperties
-    .map((property) => {
-      const matches = (byProperty.get(property.id) ?? []).filter(match => match.result.score >= minScoreFilter);
-      return { property, matches };
-    })
-    .filter(({ property, matches }) => {
-      if (matches.length === 0) return false;
-      if (search === '') return true;
-      const q = search.toLowerCase();
-      return (
-        property.location.toLowerCase().includes(q) ||
-        property.type.toLowerCase().includes(q) ||
-        property.owner_name.toLowerCase().includes(q) ||
-        matches.some((m) => m.tenant.name.toLowerCase().includes(q))
-      );
-    });
+  function storeDismissals(next: string[]) {
+    setDismissed(next);
+    try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* Keep the preference for the current session. */ }
+  }
 
   return (
-    <div className="space-y-6">
-      {/* Mode Switcher Tabs & Filter Bar */}
-      <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
-        {/* Top row: Mode buttons */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div className="inline-flex rounded-lg p-1 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-            <button
-              type="button"
-              aria-pressed={mode === 'tenant-to-property'}
-              onClick={() => setMode('tenant-to-property')}
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-md text-xs font-semibold transition-all ${
-                mode === 'tenant-to-property'
-                  ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
-              }`}
-            >
-              <Users className="w-4 h-4" />
-              <span>Find Properties for Tenants</span>
-              <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
-                {activeTenants.length}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              aria-pressed={mode === 'property-to-tenant'}
-              onClick={() => setMode('property-to-tenant')}
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-md text-xs font-semibold transition-all ${
-                mode === 'property-to-tenant'
-                  ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
-              }`}
-            >
-              <Building2 className="w-4 h-4" />
-              <span>Find Tenants for Properties</span>
-              <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
-                {availableProperties.length}
-              </span>
-            </button>
+    <div className="space-y-4">
+      <PageControlBar title="Matches" />
+      <div className="grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
+        <section className="min-w-0 rounded-md border bg-card" aria-labelledby="match-tenants-heading">
+          <div className="space-y-2 border-b p-3">
+            <h2 id="match-tenants-heading" className="font-semibold">Tenants</h2>
+            <Input aria-label="Find tenants" placeholder="Find tenants…" value={search} onChange={event => setSearch(event.target.value)} />
           </div>
+          <ul className="max-h-[60vh] divide-y overflow-auto">
+            {visibleTenants.map(item => (
+              <li key={item.id}>
+                <button type="button" aria-pressed={item.id === tenant?.id}
+                  className="block w-full truncate px-3 py-2 text-left hover:bg-muted aria-pressed:bg-secondary aria-pressed:text-primary"
+                  onClick={() => { setSelected(item.id); setNotice(''); }}>
+                  {item.name}
+                </button>
+              </li>
+            ))}
+          </ul>
+          {!visibleTenants.length && <p className="p-3 text-muted-foreground">No active tenants found.</p>}
+        </section>
 
-          <div className="flex items-center gap-2 text-xs text-slate-500">
-            <SlidersHorizontal className="w-3.5 h-3.5 text-slate-400" />
-            <span>Min Match Score:</span>
-            <Select
-              value={String(minScoreFilter)}
-              onValueChange={(val) => {
-                if (val) setMinScoreFilter(Number(val));
-              }}
-            >
-              <SelectTrigger className="w-[125px] h-8 text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="50">50%+ Match</SelectItem>
-                <SelectItem value="70">70%+ Good</SelectItem>
-                <SelectItem value="85">85%+ Excellent</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-
-        <fieldset className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
-          <legend className="mb-2 font-medium">Required for a match</legend>
-          {([
-            ['propertyType', 'Requested property type'],
-            ['maximumRent', 'Stay within maximum budget'],
-            ['moveInDate', 'Available by move-in date'],
-          ] as const).map(([key, label]) => (
-            <label key={key} className="flex items-center gap-2">
-              <input type="checkbox" checked={!!requirements[key]} onChange={event => {
-                const checked = event.target.checked;
-                setRequirements(current => ({ ...current, [key]: checked }));
-              }} />
-              {label}
-            </label>
-          ))}
-        </fieldset>
-        {/* Search Input */}
-        <div className="relative">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-          <Input
-            placeholder={
-              mode === 'tenant-to-property'
-                ? 'Filter by tenant name, contact, locality, or matching property location...'
-                : 'Filter by property location, configuration, owner, or matching tenant name...'
-            }
-            aria-label="Search matches"
-            className="pl-9 text-sm"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
+        <section className="min-w-0 rounded-md border bg-card" aria-labelledby="ranked-properties-heading">
+          <header className="flex flex-wrap items-center justify-between gap-2 border-b p-3">
+            <h2 id="ranked-properties-heading" className="font-semibold">{tenant ? 'Properties for ' + tenant.name : 'Ranked properties'}</h2>
+            {tenant && ranked.some(({ property }) => dismissed.includes(prefix + property.id)) && (
+              <Button size="sm" variant="ghost" onClick={() => storeDismissals(dismissed.filter(id => !id.startsWith(prefix)))}>
+                Restore dismissed
+              </Button>
+            )}
+          </header>
+          {notice && <p role="status" className="px-3 pt-2 text-muted-foreground">{notice}</p>}
+          {visibleMatches.length ? (
+            <ul className="divide-y">
+              {visibleMatches.map(({ property, result }) => (
+                <li key={property.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-2">
+                      <Link className="font-medium hover:underline" href={'/properties/' + property.id}>{property.type} in {property.location}</Link>
+                      <span className="text-xs font-semibold tabular-nums">{result.score}%</span>
+                    </div>
+                    <p className="text-xs text-muted-foreground">{reasonLine(result)}</p>
+                  </div>
+                  {tenant && <div className="flex flex-wrap items-center gap-2">
+                    <Button size="sm" variant="outline" onClick={() => { setVisitError(''); setVisit({ tenant, property }); }}>Create visit</Button>
+                    <a href={whatsappLink(tenant, property)} target="_blank" rel="noopener noreferrer" className="text-xs hover:underline">Share on WhatsApp</a>
+                    <Button size="sm" variant="ghost" onClick={() => storeDismissals([...dismissed, prefix + property.id])}>Dismiss</Button>
+                  </div>}
+                </li>
+              ))}
+            </ul>
+          ) : <p className="p-3 text-muted-foreground">{tenant ? 'No matching properties to show.' : 'Select a tenant to see their matches.'}</p>}
+        </section>
       </div>
-
-      {/* Main Content View */}
-      {mode === 'tenant-to-property' ? (
-        /* ==================================================================== */
-        /* MODE 1: TENANT -> PROPERTIES                                         */
-        /* ==================================================================== */
-        tenantMatches.length === 0 ? (
-          <Card className="border-dashed border-2 border-slate-200 dark:border-slate-800 p-12 text-center bg-white/50 dark:bg-slate-900/50">
-            <Users className="w-10 h-10 mx-auto text-slate-400 mb-3" />
-            <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100 mb-1">
-              No matching properties found
-            </h3>
-            <p className="text-sm text-slate-500 max-w-sm mx-auto mb-4">
-              None of your active tenants meet the {minScoreFilter}% compatibility threshold with current vacancies. Try lowering the threshold or adding new properties.
-            </p>
-            <div className="flex items-center justify-center gap-3">
-              <Link href="/properties">
-                <Button size="sm" variant="outline" className="text-xs">
-                  View Properties
-                </Button>
-              </Link>
-              <Link href="/tenants">
-                <Button size="sm" className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs">
-                  Manage Tenants
-                </Button>
-              </Link>
-            </div>
-          </Card>
-        ) : (
-          <div className="space-y-6">
-            {tenantMatches.map(({ tenant, matches }) => {
-              const isExpanded = expandedCards[tenant.id] || false;
-              const displayMatches = isExpanded ? matches : matches.slice(0, 3);
-              const cleanTenantPhone = phoneLinkDigits(tenant.contact);
-
-              return (
-                <Card
-                  key={tenant.id}
-                  className="border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm bg-white dark:bg-slate-900"
-                >
-                  {/* Tenant Header Banner */}
-                  <CardHeader className="bg-slate-50/70 dark:bg-slate-900/70 border-b border-slate-100 dark:border-slate-800 pb-4">
-                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                      <div>
-                        <div className="flex items-center gap-2.5">
-                          <CardTitle className="text-lg font-bold">{tenant.name}</CardTitle>
-                          <Badge variant="outline" className="text-xs font-semibold">
-                            {tenant.status}
-                          </Badge>
-                        </div>
-                        <CardDescription className="text-xs mt-1.5 space-x-2 text-slate-500">
-                          <span className="font-semibold text-slate-700 dark:text-slate-300">
-                            Budget: {formatCurrency(Number(tenant.budget_min))} - {formatCurrency(Number(tenant.budget_max))}
-                          </span>
-                          <span>•</span>
-                          <span>Looking for: {tenant.preferred_type.join(', ')}</span>
-                          <span>•</span>
-                          <span>Localities: {tenant.preferred_locations.join(', ')}</span>
-                        </CardDescription>
-                      </div>
-
-                      {/* Top Action & Badge */}
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
-                          {matches.length} {matches.length === 1 ? 'Compatible Unit' : 'Compatible Units'}
-                        </span>
-                        <a
-                          href={`tel:${tenant.contact}`}
-                          className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300"
-                          title="Call Tenant"
-                        >
-                          <Phone className="w-3.5 h-3.5" />
-                        </a>
-                        <a
-                          href={`https://wa.me/${cleanTenantPhone}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-emerald-600 dark:text-emerald-400"
-                          title="Chat with Tenant on WhatsApp"
-                        >
-                          <MessageCircle className="w-3.5 h-3.5" />
-                        </a>
-                      </div>
-                    </div>
-                  </CardHeader>
-
-                  {/* Matching Properties Grid */}
-                  <CardContent className="p-5">
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                      {displayMatches.map(({ property, result }) => {
-                        const cleanOwnerPhone = phoneLinkDigits(property.owner_contact);
-                        const waMsg = `Hi ${property.owner_name}, I have an interested tenant (${tenant.name}) looking for a ${tenant.preferred_type.join('/')} with a budget of ${formatCurrency(Number(tenant.budget_min))}-${formatCurrency(Number(tenant.budget_max))} for your property at ${property.location}. Is it still available for a site visit?`;
-                        const waUrl = `https://wa.me/${cleanOwnerPhone}?text=${encodeURIComponent(waMsg)}`;
-
-                        return (
-                          <div
-                            key={property.id}
-                            className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/40 flex flex-col justify-between space-y-3 hover:border-indigo-300 dark:hover:border-indigo-700 transition-colors"
-                          >
-                            <div className="space-y-2.5">
-                              {/* Type and Score Tier */}
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="font-bold text-sm text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                                  <Building2 className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                                  {property.type}
-                                </span>
-                                {getTierBadge(result)}
-                              </div>
-
-                              {/* Rent & Deposit */}
-                              <div>
-                                <div className="text-base font-bold text-slate-900 dark:text-slate-100">
-                                  {formatCurrency(Number(property.rent))}
-                                  <span className="text-xs font-normal text-slate-500"> /mo</span>
-                                </div>
-                                <span className="text-[11px] text-slate-400">
-                                  Deposit: {formatCurrency(Number(property.deposit))} • {property.furnishing}
-                                </span>
-                              </div>
-
-                              {/* Location */}
-                              <div className="flex items-start gap-1.5 text-xs text-slate-600 dark:text-slate-400">
-                                <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
-                                <span className="line-clamp-1">{property.location}</span>
-                              </div>
-
-                              {/* Matching Reasons */}
-                              <div className="space-y-1 pt-2 border-t border-slate-200/60 dark:border-slate-800">
-                                {result.reasons.slice(0, 3).map((r, i) => (
-                                  <div
-                                    key={i}
-                                    className={`flex items-start gap-1.5 text-[11px] ${
-                                      r.positive ? 'text-slate-600 dark:text-slate-300' : 'text-amber-700 dark:text-amber-400'
-                                    }`}
-                                  >
-                                    {r.positive ? (
-                                      <CheckCircle2 className="w-3 h-3 text-emerald-500 shrink-0 mt-0.5" />
-                                    ) : (
-                                      <AlertTriangle className="w-3 h-3 text-amber-500 shrink-0 mt-0.5" />
-                                    )}
-                                    <span className="line-clamp-1">{r.text}</span>
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-
-                            {/* Quick Action Buttons for Property Owner */}
-                            <div className="pt-2.5 border-t border-slate-200/60 dark:border-slate-800 flex items-center justify-between text-xs">
-                              <span className="text-[11px] text-slate-400 truncate max-w-[110px]">
-                                Owner: {property.owner_name}
-                              </span>
-
-                              <div className="flex items-center gap-1.5">
-                                <a
-                                  href={`tel:${property.owner_contact}`}
-                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-medium text-[11px] transition-colors"
-                                  title="Call Owner"
-                                >
-                                  <Phone className="w-3 h-3 text-slate-500" />
-                                  <span>Call</span>
-                                </a>
-
-                                <a
-                                  href={waUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-900 text-emerald-700 dark:text-emerald-300 font-medium text-[11px] transition-colors"
-                                  title="Propose via WhatsApp"
-                                >
-                                  <MessageCircle className="w-3 h-3 text-emerald-600" />
-                                  <span>WhatsApp</span>
-                                </a>
-
-                                {property.photo_link && (
-                                  <a
-                                    href={property.photo_link}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="p-1 text-slate-400 hover:text-indigo-600 transition-colors"
-                                    title="View Photos"
-                                  >
-                                    <ExternalLink className="w-3.5 h-3.5" />
-                                  </a>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-
-                    {/* Show more button if matches exceed 3 */}
-                    {matches.length > 3 && (
-                      <div className="text-center pt-4">
-                        <button
-                          type="button"
-                          onClick={() => toggleExpanded(tenant.id)}
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
-                        >
-                          {isExpanded ? (
-                            <>
-                              Show fewer units <ChevronUp className="w-3.5 h-3.5" />
-                            </>
-                          ) : (
-                            <>
-                              View all {matches.length} matching properties <ChevronDown className="w-3.5 h-3.5" />
-                            </>
-                          )}
-                        </button>
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
-              );
-            })}
-          </div>
-        )
-      ) : (
-        /* ==================================================================== */
-        /* MODE 2: PROPERTY -> TENANTS (REVERSE VIEW)                           */
-        /* ==================================================================== */
-        propertyMatches.length === 0 ? (
-          <Card className="border-dashed border-2 border-slate-200 dark:border-slate-800 p-12 text-center bg-white/50 dark:bg-slate-900/50">
-            <Building2 className="w-10 h-10 mx-auto text-slate-400 mb-3" />
-            <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100 mb-1">
-              No matching tenant leads found
-            </h3>
-            <p className="text-sm text-slate-500 max-w-sm mx-auto mb-4">
-              None of your available properties currently have matching open tenant leads meeting {minScoreFilter}% criteria.
-            </p>
-            <div className="flex items-center justify-center gap-3">
-              <Link href="/tenants">
-                <Button size="sm" className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs">
-                  Register New Tenant
-                </Button>
-              </Link>
-            </div>
-          </Card>
-        ) : (
-          <div className="space-y-6">
-            {propertyMatches.map(({ property, matches }) => {
-              const isExpanded = expandedCards[property.id] || false;
-              const displayMatches = isExpanded ? matches : matches.slice(0, 3);
-
-              return (
-                <Card
-                  key={property.id}
-                  className="border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm bg-white dark:bg-slate-900"
-                >
-                  {/* Property Header Banner */}
-                  <CardHeader className="bg-slate-50/70 dark:bg-slate-900/70 border-b border-slate-100 dark:border-slate-800 pb-4">
-                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                      <div>
-                        <div className="flex items-center gap-2.5">
-                          <CardTitle className="text-lg font-bold">
-                            {property.type} • {formatCurrency(Number(property.rent))}/mo
-                          </CardTitle>
-                          <Badge variant="outline" className="text-xs font-semibold">
-                            {property.status}
-                          </Badge>
-                        </div>
-                        <CardDescription className="text-xs mt-1.5 space-x-2 text-slate-500">
-                          <span className="font-semibold text-slate-700 dark:text-slate-300">
-                            Location: {property.location}
-                          </span>
-                          <span>•</span>
-                          <span>Deposit: {formatCurrency(Number(property.deposit))}</span>
-                          <span>•</span>
-                          <span>Furnishing: {property.furnishing}</span>
-                          <span>•</span>
-                          <span>Owner: {property.owner_name} ({property.owner_contact})</span>
-                        </CardDescription>
-                      </div>
-
-                      {/* Top Action & Badge */}
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
-                          {matches.length} {matches.length === 1 ? 'Interested Lead' : 'Interested Leads'}
-                        </span>
-                        <a
-                          href={`tel:${property.owner_contact}`}
-                          className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300"
-                          title="Call Owner"
-                        >
-                          <Phone className="w-3.5 h-3.5" />
-                        </a>
-                      </div>
-                    </div>
-                  </CardHeader>
-
-                  {/* Matching Tenants Grid */}
-                  <CardContent className="p-5">
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                      {displayMatches.map(({ tenant, result }) => {
-                        const cleanTenantPhone = phoneLinkDigits(tenant.contact);
-                        const waMsg = `Hi ${tenant.name}, I found an excellent ${property.type} rental match for you at ${property.location} for ${formatCurrency(Number(property.rent))}/month (${property.furnishing}). Would you like to schedule a site visit?`;
-                        const waUrl = `https://wa.me/${cleanTenantPhone}?text=${encodeURIComponent(waMsg)}`;
-
-                        return (
-                          <div
-                            key={tenant.id}
-                            className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/40 flex flex-col justify-between space-y-3 hover:border-indigo-300 dark:hover:border-indigo-700 transition-colors"
-                          >
-                            <div className="space-y-2.5">
-                              {/* Tenant Name and Match Score */}
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="font-bold text-sm text-slate-900 dark:text-slate-100 flex items-center gap-1.5 truncate">
-                                  <Users className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                                  {tenant.name}
-                                </span>
-                                {getTierBadge(result)}
-                              </div>
-
-                              {/* Budget & Target Types */}
-                              <div>
-                                <div className="text-sm font-semibold text-slate-800 dark:text-slate-200">
-                                  Budget: {formatCurrency(Number(tenant.budget_min))} - {formatCurrency(Number(tenant.budget_max))}
-                                </div>
-                                <span className="text-[11px] text-slate-400">
-                                  Looking for: {tenant.preferred_type.join(', ')} • {tenant.furnishing_preference}
-                                </span>
-                              </div>
-
-                              {/* Preferred Localities */}
-                              <div className="flex items-start gap-1.5 text-xs text-slate-600 dark:text-slate-400">
-                                <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
-                                <span className="line-clamp-1">{tenant.preferred_locations.join(', ')}</span>
-                              </div>
-
-                              {/* Matching Reasons */}
-                              <div className="space-y-1 pt-2 border-t border-slate-200/60 dark:border-slate-800">
-                                {result.reasons.slice(0, 3).map((r, i) => (
-                                  <div
-                                    key={i}
-                                    className={`flex items-start gap-1.5 text-[11px] ${
-                                      r.positive ? 'text-slate-600 dark:text-slate-300' : 'text-amber-700 dark:text-amber-400'
-                                    }`}
-                                  >
-                                    {r.positive ? (
-                                      <CheckCircle2 className="w-3 h-3 text-emerald-500 shrink-0 mt-0.5" />
-                                    ) : (
-                                      <AlertTriangle className="w-3 h-3 text-amber-500 shrink-0 mt-0.5" />
-                                    )}
-                                    <span className="line-clamp-1">{r.text}</span>
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-
-                            {/* Quick Action Buttons for Tenant Lead */}
-                            <div className="pt-2.5 border-t border-slate-200/60 dark:border-slate-800 flex items-center justify-between text-xs">
-                              <Badge variant="outline" className="text-[10px] py-0 px-1.5">
-                                {tenant.status}
-                              </Badge>
-
-                              <div className="flex items-center gap-1.5">
-                                <a
-                                  href={`tel:${tenant.contact}`}
-                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-medium text-[11px] transition-colors"
-                                  title="Call Tenant"
-                                >
-                                  <Phone className="w-3 h-3 text-slate-500" />
-                                  <span>Call</span>
-                                </a>
-
-                                <a
-                                  href={waUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-900 text-emerald-700 dark:text-emerald-300 font-medium text-[11px] transition-colors"
-                                  title="Propose Property on WhatsApp"
-                                >
-                                  <MessageCircle className="w-3 h-3 text-emerald-600" />
-                                  <span>WhatsApp</span>
-                                </a>
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-
-                    {/* Show more button if matches exceed 3 */}
-                    {matches.length > 3 && (
-                      <div className="text-center pt-4">
-                        <button
-                          type="button"
-                          onClick={() => toggleExpanded(property.id)}
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
-                        >
-                          {isExpanded ? (
-                            <>
-                              Show fewer leads <ChevronUp className="w-3.5 h-3.5" />
-                            </>
-                          ) : (
-                            <>
-                              View all {matches.length} interested tenant leads <ChevronDown className="w-3.5 h-3.5" />
-                            </>
-                          )}
-                        </button>
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
-              );
-            })}
-          </div>
-        )
-      )}
+      <Dialog open={!!visit} onOpenChange={open => { if (!open && !pending) setVisit(undefined); }}>
+        {visit && (
+          <DialogContent>
+            <DialogTitle>Create visit</DialogTitle>
+            <DialogDescription>{visit.tenant.name} · {visit.property.type} in {visit.property.location}. The date is saved on the tenant’s record.</DialogDescription>
+            <form className="space-y-3" onSubmit={event => {
+              event.preventDefault();
+              const form = new FormData(event.currentTarget);
+              form.set('id', visit.tenant.id);
+              form.set('kind', 'tenants');
+              form.set('intent', 'visit');
+              startTransition(async () => {
+                try {
+                  const result = await saveFollowUp(form);
+                  if (result.error) { setVisitError(result.error); return; }
+                  setNotice('Visit date saved for ' + visit.tenant.name + '.');
+                  setVisit(undefined);
+                  router.refresh();
+                } catch {
+                  setVisitError('The visit could not be saved. Try again.');
+                }
+              });
+            }}>
+              <div className="space-y-1">
+                <Label htmlFor="match-visit-date">Visit date</Label>
+                <Input id="match-visit-date" type="date" name="visit" required defaultValue={visit.tenant.visit_on ?? ''} />
+              </div>
+              {visitError && <p role="alert" className="text-muted-foreground">{visitError}</p>}
+              <Button type="submit" disabled={pending}>Save visit</Button>
+            </form>
+          </DialogContent>
+        )}
+      </Dialog>
     </div>
   );
 }

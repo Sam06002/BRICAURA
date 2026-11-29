@@ -89,7 +89,7 @@ export function EditOwnerDialog({
         </DialogHeader>
 
         {errorMsg && (
-          <div className="p-3 text-xs bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 rounded-lg border border-rose-200 dark:border-rose-800">
+          <div className="p-3 text-xs bg-muted text-muted-foreground rounded-md border border-border">
             {errorMsg}
           </div>
         )}
@@ -115,11 +115,11 @@ export function EditOwnerDialog({
             <Textarea id="edit-owner-notes" {...register('notes')} />
           </div>
 
-          <DialogFooter className="pt-4 border-t border-slate-100 dark:border-slate-800">
+          <DialogFooter className="pt-4 border-t border-border">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit" disabled={isSubmitting} className="bg-indigo-600 hover:bg-indigo-700 text-white">
+            <Button type="submit" disabled={isSubmitting} className="bg-primary hover:bg-primary/90 text-primary-foreground">
               {isSubmitting ? (
                 <>
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />

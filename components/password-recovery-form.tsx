@@ -46,7 +46,7 @@ export function PasswordRecoveryForm({ mode }: { mode: 'request' | 'reset' }) {
   }
 
   return (
-    <main className="mx-auto w-full max-w-md px-5 py-16">
+    <main className="mx-auto w-full max-w-md p-page">
       <h1 className="text-2xl font-bold">{requesting ? 'Reset your password' : 'Choose a new password'}</h1>
       <form className="mt-6 space-y-4" onSubmit={submit}>
         <div className="space-y-2">

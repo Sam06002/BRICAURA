@@ -18,10 +18,12 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { UserPlus, Loader2, MapPin, Tag } from 'lucide-react';
+import { UserPlus, Loader2 } from 'lucide-react';
 import type { PropertyType, FurnishingPreference, TenantStatus } from '@/types';
 
 interface AddTenantDialogProps {
+  controlledOpen?: boolean;
+  onControlledOpenChange?: (open: boolean) => void;
   onTenantAdded?: () => void;
 }
 
@@ -46,8 +48,10 @@ const SUGGESTED_LOCALITIES = [
   'Marathahalli',
 ];
 
-export function AddTenantDialog({ onTenantAdded }: AddTenantDialogProps) {
-  const [open, setOpen] = useState(false);
+export function AddTenantDialog({ onTenantAdded, controlledOpen, onControlledOpenChange }: AddTenantDialogProps) {
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = controlledOpen ?? internalOpen;
+  const setOpen = onControlledOpenChange ?? setInternalOpen;
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -152,14 +156,14 @@ export function AddTenantDialog({ onTenantAdded }: AddTenantDialogProps) {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger
+      {controlledOpen === undefined && <DialogTrigger
         render={
-          <Button className="gap-2 bg-indigo-600 hover:bg-indigo-700 text-white">
+          <Button className="gap-2 bg-primary hover:bg-primary/90 text-primary-foreground">
             <UserPlus className="w-4 h-4" />
             Add Tenant
           </Button>
         }
-      />
+      />}
       <DialogContent className="max-w-2xl max-h-[92vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-xl font-bold">Register Tenant Lead</DialogTitle>
@@ -169,7 +173,7 @@ export function AddTenantDialog({ onTenantAdded }: AddTenantDialogProps) {
         </DialogHeader>
 
         {errorMsg && (
-          <div className="p-3 text-xs bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 rounded-lg border border-rose-200 dark:border-rose-800">
+          <div className="p-3 text-xs bg-muted text-muted-foreground rounded-md border border-border">
             {errorMsg}
           </div>
         )}
@@ -177,7 +181,7 @@ export function AddTenantDialog({ onTenantAdded }: AddTenantDialogProps) {
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-5 pt-2">
           {/* Section: Identity & Stage */}
           <div className="space-y-4">
-            <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+            <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
               Lead Identity & Pipeline Stage
             </h3>
 
@@ -220,8 +224,8 @@ export function AddTenantDialog({ onTenantAdded }: AddTenantDialogProps) {
           </div>
 
           {/* Section: Budget Range */}
-          <div className="space-y-4 pt-2 border-t border-slate-100 dark:border-slate-800">
-            <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+          <div className="space-y-4 pt-2 border-t border-border">
+            <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
               Budget Constraints
             </h3>
 
@@ -239,14 +243,13 @@ export function AddTenantDialog({ onTenantAdded }: AddTenantDialogProps) {
           </div>
 
           {/* Section: Preferences */}
-          <div className="space-y-4 pt-2 border-t border-slate-100 dark:border-slate-800">
-            <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+          <div className="space-y-4 pt-2 border-t border-border">
+            <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
               Property Preferences
             </h3>
 
             <div className="space-y-2">
               <Label className="flex items-center gap-1.5">
-                <Tag className="w-3.5 h-3.5 text-slate-400" />
                 Preferred Property Types (Select all that apply)
               </Label>
               <div className="flex flex-wrap gap-1.5 pt-1">
@@ -258,10 +261,10 @@ export function AddTenantDialog({ onTenantAdded }: AddTenantDialogProps) {
                       type="button"
                       aria-pressed={isSelected}
                       onClick={() => toggleType(t)}
-                      className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
+                      className={`px-3 py-1 rounded-md text-xs font-medium border transition-colors ${
                         isSelected
-                          ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
-                          : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-transparent hover:bg-slate-200'
+                          ? 'bg-muted text-muted-foreground border-border'
+                          : 'bg-muted text-foreground border-transparent hover:bg-muted'
                       }`}
                     >
                       {t}
@@ -273,7 +276,6 @@ export function AddTenantDialog({ onTenantAdded }: AddTenantDialogProps) {
 
             <div className="space-y-2">
               <Label htmlFor="locations" className="flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-slate-400" />
                 Target Localities (Comma separated)
               </Label>
               <Input
@@ -282,14 +284,14 @@ export function AddTenantDialog({ onTenantAdded }: AddTenantDialogProps) {
                 onChange={(e) => setPreferredLocationsText(e.target.value)}
                 placeholder="e.g. Whitefield, HSR Layout, Koramangala"
               />
-              <div className="flex flex-wrap items-center gap-1.5 pt-1 text-xs text-slate-400">
+              <div className="flex flex-wrap items-center gap-1.5 pt-1 text-xs text-muted-foreground">
                 <span className="text-[11px]">Quick Add:</span>
                 {SUGGESTED_LOCALITIES.map((loc) => (
                   <button
                     key={loc}
                     type="button"
                     onClick={() => addSuggestedLocality(loc)}
-                    className="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 hover:bg-indigo-50 hover:text-indigo-600 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-colors"
+                    className="text-[11px] px-2 py-0.5 rounded-md bg-muted hover:bg-muted hover:text-foreground text-muted-foreground transition-colors"
                   >
                     + {loc}
                   </button>
@@ -340,7 +342,7 @@ export function AddTenantDialog({ onTenantAdded }: AddTenantDialogProps) {
           </div>
 
           {/* Section: Special Requirements & Notes */}
-          <div className="space-y-4 pt-2 border-t border-slate-100 dark:border-slate-800">
+          <div className="space-y-4 pt-2 border-t border-border">
             <div className="space-y-2">
               <Label htmlFor="reqs">Special Requirements</Label>
               <Input
@@ -360,11 +362,11 @@ export function AddTenantDialog({ onTenantAdded }: AddTenantDialogProps) {
             </div>
           </div>
 
-          <DialogFooter className="pt-4 border-t border-slate-100 dark:border-slate-800">
+          <DialogFooter className="pt-4 border-t border-border">
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" disabled={isSubmitting} className="bg-indigo-600 hover:bg-indigo-700 text-white">
+            <Button type="submit" disabled={isSubmitting} className="bg-primary hover:bg-primary/90 text-primary-foreground">
               {isSubmitting ? (
                 <>
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />

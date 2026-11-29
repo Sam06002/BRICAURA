@@ -1,5 +1,9 @@
 'use client';
 
+import { RecordFollowUp } from './record-follow-up';
+import { RecordBreadcrumb } from './dashboard-shell';
+import { PageControlBar } from './page-control-bar';
+
 import { phoneLinkDigits } from '@/lib/phone';
 
 import { useState, useTransition } from 'react';
@@ -15,24 +19,18 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { formatCurrency, formatDate } from '@/utils';
 import {
-  MapPin,
   Phone,
   MessageCircle,
   ExternalLink,
   Pencil,
   Trash2,
-  Calendar,
   IndianRupee,
   ShieldCheck,
   Armchair,
   CheckCircle2,
-  Sparkles,
-  ArrowLeft,
   Share2,
   FolderOpen,
   Globe,
-  ImageOff,
-  User,
   ArrowUpRight,
   Loader2,
 } from 'lucide-react';
@@ -95,183 +93,166 @@ export function PropertyDetailView({
   const getSourceIcon = (source: string) => {
     switch (source) {
       case 'Facebook':
-        return <Share2 className="w-4 h-4 text-blue-600" />;
+        return <Share2 className="w-4 h-4 text-muted-foreground" />;
       case 'Google Drive':
-        return <FolderOpen className="w-4 h-4 text-amber-600" />;
+        return <FolderOpen className="w-4 h-4 text-muted-foreground" />;
       case 'Website':
-        return <Globe className="w-4 h-4 text-emerald-600" />;
+        return <Globe className="w-4 h-4 text-muted-foreground" />;
       case 'WhatsApp':
-        return <MessageCircle className="w-4 h-4 text-emerald-600" />;
+        return <MessageCircle className="w-4 h-4 text-muted-foreground" />;
       default:
-        return <ExternalLink className="w-4 h-4 text-slate-500" />;
+        return <ExternalLink className="w-4 h-4 text-muted-foreground" />;
     }
   };
 
   return (
-    <div className="space-y-6 max-w-6xl mx-auto">
-      {/* Navigation & Header */}
-      <div>
-        <Link
-          href="/properties"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-indigo-600 transition-colors mb-3"
+    <div className="space-y-4">
+      <RecordBreadcrumb title={property.type + " in " + property.location} />
+      <PageControlBar title={property.type + " in " + property.location} action={
+        <Button
+          size="sm"
+          onClick={() => setIsEditing(true)}
+          className="gap-1.5 text-xs"
         >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          Back to Properties
-        </Link>
+          <Pencil className="w-3.5 h-3.5" />
+          Edit
+        </Button>
+      } tools={<>
+      <Select
+        value={property.status}
+        onValueChange={(val) => {
+          if (val) handleStatusChange(val as PropertyStatus);
+        }}
+        disabled={isUpdatingStatus}
+      >
+        <SelectTrigger aria-label="Record status" className="h-7 text-xs px-2.5 w-[140px]">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="Available">Available</SelectItem>
+          <SelectItem value="Under Discussion">Under Discussion</SelectItem>
+          <SelectItem value="Rented">Rented</SelectItem>
+        </SelectContent>
+      </Select>
+        <a
+          href={`tel:${property.owner_contact}`}
+          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-muted hover:bg-muted text-foreground text-xs font-semibold transition-colors"
+        >
+          <Phone className="w-3.5 h-3.5 text-muted-foreground" />
+          Call Owner
+        </a>
 
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge
-                variant="outline"
-                className="text-sm font-semibold text-indigo-600 dark:text-indigo-400 border-indigo-200 dark:border-indigo-800"
-              >
-                {property.type}
-              </Badge>
-              <Select
-                value={property.status}
-                onValueChange={(val) => {
-                  if (val) handleStatusChange(val as PropertyStatus);
-                }}
-                disabled={isUpdatingStatus}
-              >
-                <SelectTrigger className="h-7 text-xs px-2.5 w-[140px]">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="Available">Available</SelectItem>
-                  <SelectItem value="Under Discussion">Under Discussion</SelectItem>
-                  <SelectItem value="Rented">Rented</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <span>{property.type} in {property.location}</span>
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-500 flex items-center gap-1.5">
-              <MapPin className="w-4 h-4 text-slate-400 shrink-0" />
-              <span>{property.location}</span>
-            </p>
-          </div>
+        <a
+          href={ownerWaUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-muted hover:bg-muted text-muted-foreground text-xs font-semibold transition-colors"
+        >
+          <MessageCircle className="w-3.5 h-3.5 text-muted-foreground" />
+          WhatsApp Owner
+        </a>
 
-          {/* Action Buttons: Call, WhatsApp, View Photos, Edit, Delete (Wrap on mobile) */}
-          <div className="flex flex-wrap items-center gap-2">
-            <a
-              href={`tel:${property.owner_contact}`}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors"
-            >
-              <Phone className="w-3.5 h-3.5 text-slate-500" />
-              Call Owner
-            </a>
+        {/* View Photos: only if photo_link is set */}
+        {property.photo_link && (
+          <a
+            href={property.photo_link}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-muted hover:bg-muted text-muted-foreground text-xs font-semibold transition-colors"
+          >
+            {getSourceIcon(property.photo_source_type)}
+            View Photos
+            <ArrowUpRight className="w-3.5 h-3.5 text-muted-foreground" />
+          </a>
+        )}
 
-            <a
-              href={ownerWaUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-900 text-emerald-700 dark:text-emerald-300 text-xs font-semibold transition-colors"
-            >
-              <MessageCircle className="w-3.5 h-3.5 text-emerald-600" />
-              WhatsApp Owner
-            </a>
 
-            {/* View Photos: only if photo_link is set */}
-            {property.photo_link && (
-              <a
-                href={property.photo_link}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900 text-indigo-700 dark:text-indigo-300 text-xs font-semibold transition-colors"
-              >
-                {getSourceIcon(property.photo_source_type)}
-                View Photos
-                <ArrowUpRight className="w-3.5 h-3.5 text-indigo-500" />
-              </a>
-            )}
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setIsEditing(true)}
-              className="gap-1.5 text-xs"
-            >
-              <Pencil className="w-3.5 h-3.5" />
-              Edit
-            </Button>
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleDelete}
-              disabled={isDeleting}
-              className="gap-1.5 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 border-rose-200 dark:border-rose-900 dark:hover:bg-rose-950/50"
-            >
-              {isDeleting ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <Trash2 className="w-3.5 h-3.5" />
-              )}
-              Delete
-            </Button>
-          </div>
-        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={handleDelete}
+          disabled={isDeleting}
+          className="gap-1.5 text-xs text-muted-foreground hover:text-muted-foreground hover:bg-muted border-border"
+        >
+          {isDeleting ? (
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          ) : (
+            <Trash2 className="w-3.5 h-3.5" />
+          )}
+          Delete
+        </Button>
+      </>} />
+      <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge
+          variant="outline"
+          className="text-sm font-semibold text-muted-foreground border-border"
+        >
+          {property.type}
+        </Badge>
       </div>
+      <p className="text-xs sm:text-sm text-muted-foreground flex items-center gap-1.5">
+        <span>{property.location}</span>
+      </p>
+      </div>
+
+      <RecordFollowUp kind="properties" id={property.id} lastContact={initialProperty.last_contact_at} visit={initialProperty.visit_on} />
 
       {/* Main Details Grid: Mobile in 1 column, lg in 3 columns */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left Column: Financials & Specs (2 cols on lg) */}
         <div className="lg:col-span-2 space-y-6">
           {/* Key Financials & Availability */}
-          <Card className="border-slate-200 dark:border-slate-800">
-            <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800">
+          <Card className="border-border">
+            <CardHeader className="pb-3 border-b border-border">
               <CardTitle className="text-base font-bold">Property Specifications</CardTitle>
               <CardDescription className="text-xs">
                 Pricing, deposit, and move-in terms
               </CardDescription>
             </CardHeader>
-            <CardContent className="p-4 sm:p-6 grid grid-cols-2 sm:grid-cols-4 gap-4">
+            <CardContent className="p-card grid grid-cols-2 sm:grid-cols-4 gap-4">
               <div className="space-y-1">
-                <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider flex items-center gap-1">
-                  <IndianRupee className="w-3 h-3 text-slate-400" />
+                <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+                  <IndianRupee className="w-3 h-3 text-muted-foreground" />
                   Monthly Rent
                 </span>
-                <p className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100">
+                <p className="text-xl sm:text-2xl font-bold text-foreground">
                   {formatCurrency(Number(property.rent))}
                 </p>
-                <span className="text-[11px] text-slate-400">per month</span>
+                <span className="text-[11px] text-muted-foreground">per month</span>
               </div>
 
               <div className="space-y-1">
-                <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider flex items-center gap-1">
-                  <ShieldCheck className="w-3 h-3 text-slate-400" />
+                <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+                  <ShieldCheck className="w-3 h-3 text-muted-foreground" />
                   Security Deposit
                 </span>
-                <p className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100">
+                <p className="text-xl sm:text-2xl font-bold text-foreground">
                   {formatCurrency(Number(property.deposit))}
                 </p>
-                <span className="text-[11px] text-slate-400">refundable</span>
+                <span className="text-[11px] text-muted-foreground">refundable</span>
               </div>
 
               <div className="space-y-1">
-                <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider flex items-center gap-1">
-                  <Armchair className="w-3 h-3 text-slate-400" />
+                <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+                  <Armchair className="w-3 h-3 text-muted-foreground" />
                   Furnishing
                 </span>
-                <p className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
+                <p className="text-base sm:text-lg font-bold text-foreground">
                   {property.furnishing}
                 </p>
-                <span className="text-[11px] text-slate-400">status</span>
+                <span className="text-[11px] text-muted-foreground">status</span>
               </div>
 
               <div className="space-y-1">
-                <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider flex items-center gap-1">
-                  <Calendar className="w-3 h-3 text-slate-400" />
+                <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1">
                   Availability
                 </span>
-                <p className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
+                <p className="text-base sm:text-lg font-bold text-foreground">
                   {property.is_immediate ? 'Immediate' : formatDate(property.available_from)}
                 </p>
                 {property.is_immediate && (
-                  <Badge variant="outline" className="text-[10px] bg-emerald-50 text-emerald-700 border-emerald-200">
+                  <Badge variant="outline" className="text-[10px] bg-status-success text-status-success-foreground border-status-success-border">
                     Ready to move
                   </Badge>
                 )}
@@ -280,43 +261,43 @@ export function PropertyDetailView({
           </Card>
 
           {/* Amenities */}
-          <Card className="border-slate-200 dark:border-slate-800">
-            <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800">
+          <Card className="border-border">
+            <CardHeader className="pb-3 border-b border-border">
               <CardTitle className="text-base font-bold">Amenities & Features</CardTitle>
               <CardDescription className="text-xs">
                 Included comforts and building infrastructure
               </CardDescription>
             </CardHeader>
-            <CardContent className="p-4 sm:p-6">
+            <CardContent className="p-card">
               {property.amenities && property.amenities.length > 0 ? (
                 <div className="flex flex-wrap gap-2">
                   {property.amenities.map((amenity) => (
                     <span
                       key={amenity}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-medium"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-muted text-foreground text-xs font-medium"
                     >
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                      <CheckCircle2 className="w-3.5 h-3.5 text-muted-foreground" />
                       {amenity}
                     </span>
                   ))}
                 </div>
               ) : (
-                <p className="text-xs text-slate-400 italic">No amenities specified for this property.</p>
+                <p className="text-xs text-muted-foreground italic">No amenities specified for this property.</p>
               )}
             </CardContent>
           </Card>
 
           {/* Notes */}
           {property.notes && (
-            <Card className="border-slate-200 dark:border-slate-800">
-              <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800">
+            <Card className="border-border">
+              <CardHeader className="pb-3 border-b border-border">
                 <CardTitle className="text-base font-bold">Broker Notes</CardTitle>
                 <CardDescription className="text-xs">
                   Internal notes and property details
                 </CardDescription>
               </CardHeader>
-              <CardContent className="p-4 sm:p-6">
-                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 whitespace-pre-wrap leading-relaxed">
+              <CardContent className="p-card">
+                <p className="text-xs sm:text-sm text-muted-foreground whitespace-pre-wrap leading-relaxed">
                   {property.notes}
                 </p>
               </CardContent>
@@ -327,42 +308,39 @@ export function PropertyDetailView({
         {/* Right Column: Owner & Photo Reference (1 col on lg) */}
         <div className="space-y-6">
           {/* Owner Information */}
-          <Card className="border-slate-200 dark:border-slate-800">
-            <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800">
+          <Card className="border-border">
+            <CardHeader className="pb-3 border-b border-border">
               <CardTitle className="text-base font-bold">Owner Contact</CardTitle>
               <CardDescription className="text-xs">
                 Direct landlord details for negotiation
               </CardDescription>
             </CardHeader>
-            <CardContent className="p-4 sm:p-6 space-y-4">
+            <CardContent className="p-card space-y-4">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold text-sm shrink-0">
-                  <User className="w-5 h-5" />
-                </div>
                 <div className="min-w-0">
                   {property.owner_id ? (
                     <Link
                       href={`/owners/${property.owner_id}`}
-                      className="text-sm font-bold text-slate-900 dark:text-slate-100 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors inline-flex items-center gap-1 truncate"
+                      className="text-sm font-bold text-foreground hover:text-primary transition-colors inline-flex items-center gap-1 truncate"
                     >
                       <span className="truncate">{property.owner_name}</span>
-                      <ArrowUpRight className="w-3.5 h-3.5 shrink-0 text-slate-400" />
+                      <ArrowUpRight className="w-3.5 h-3.5 shrink-0 text-muted-foreground" />
                     </Link>
                   ) : (
-                    <p className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                    <p className="text-sm font-bold text-foreground truncate">
                       {property.owner_name}
                     </p>
                   )}
-                  <p className="text-xs text-slate-500 font-mono mt-0.5">
+                  <p className="text-xs text-muted-foreground font-mono mt-0.5">
                     {property.owner_contact}
                   </p>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border">
                 <a
                   href={`tel:${property.owner_contact}`}
-                  className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors"
+                  className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-md bg-muted hover:bg-muted text-foreground text-xs font-semibold transition-colors"
                 >
                   <Phone className="w-3.5 h-3.5" />
                   Call
@@ -371,7 +349,7 @@ export function PropertyDetailView({
                   href={ownerWaUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-900 text-emerald-700 dark:text-emerald-300 text-xs font-semibold transition-colors"
+                  className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-md bg-muted hover:bg-muted text-muted-foreground text-xs font-semibold transition-colors"
                 >
                   <MessageCircle className="w-3.5 h-3.5" />
                   WhatsApp
@@ -381,42 +359,39 @@ export function PropertyDetailView({
           </Card>
 
           {/* Photo Reference Card */}
-          <Card className="border-slate-200 dark:border-slate-800">
-            <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800">
+          <Card className="border-border">
+            <CardHeader className="pb-3 border-b border-border">
               <CardTitle className="text-base font-bold">Photo Reference</CardTitle>
               <CardDescription className="text-xs">
                 External media repository
               </CardDescription>
             </CardHeader>
-            <CardContent className="p-4 sm:p-6 space-y-3">
+            <CardContent className="p-card space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs text-slate-500">Source Platform</span>
-                <span className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                <span className="text-xs text-muted-foreground">Source Platform</span>
+                <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
                   {getSourceIcon(property.photo_source_type)}
                   {property.photo_source_type}
                 </span>
               </div>
 
               {property.photo_link ? (
-                <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                  <p className="text-[11px] text-slate-400 break-all font-mono line-clamp-2">
+                <div className="space-y-2 pt-2 border-t border-border">
+                  <p className="text-[11px] text-muted-foreground break-all font-mono line-clamp-2">
                     {property.photo_link}
                   </p>
                   <a
                     href={property.photo_link}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-colors"
+                    className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold transition-colors"
                   >
                     Open Photo Link
                     <ExternalLink className="w-3.5 h-3.5" />
                   </a>
                 </div>
               ) : (
-                <div className="text-center py-4 text-xs text-slate-400 flex flex-col items-center gap-1">
-                  <ImageOff className="w-5 h-5 text-slate-300" />
-                  <span>No external photo link stored</span>
-                </div>
+                <p className="text-muted-foreground">No photo link added.</p>
               )}
             </CardContent>
           </Card>
@@ -424,18 +399,15 @@ export function PropertyDetailView({
       </div>
 
       {/* Matching Tenants Section: Up to 5 open tenants with score >= 50 */}
-      <Card className="border-slate-200 dark:border-slate-800 shadow-sm">
-        <CardHeader className="pb-4 border-b border-slate-100 dark:border-slate-800">
+      <Card className="border-border">
+        <CardHeader className="pb-4 border-b border-border">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
-                <Sparkles className="w-4 h-4" />
-              </div>
               <div>
                 <CardTitle className="text-base sm:text-lg font-bold flex items-center gap-2">
                   <span>Matching Tenants</span>
                   {matchingTenants.length > 0 && (
-                    <Badge variant="outline" className="text-xs text-indigo-600 dark:text-indigo-400 border-indigo-200">
+                    <Badge variant="outline" className="text-xs text-muted-foreground border-border">
                       {matchingTenants.length} match{matchingTenants.length > 1 ? 'es' : ''} (≥ 50%)
                     </Badge>
                   )}
@@ -448,25 +420,15 @@ export function PropertyDetailView({
 
             <Link href="/matching">
               <Button variant="ghost" size="sm" className="text-xs gap-1">
-                See all in Matchmaker <ArrowUpRight className="w-3.5 h-3.5" />
+                View matches <ArrowUpRight className="w-3.5 h-3.5" />
               </Button>
             </Link>
           </div>
         </CardHeader>
 
-        <CardContent className="p-4 sm:p-6 space-y-3">
+        <CardContent className="p-card space-y-3">
           {matchingTenants.length === 0 ? (
-            <div className="text-center py-10 px-4">
-              <div className="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto mb-2">
-                <Sparkles className="w-5 h-5" />
-              </div>
-              <h4 className="text-sm font-semibold text-slate-800 dark:text-slate-200">
-                No matching open tenants found
-              </h4>
-              <p className="text-xs text-slate-500 max-w-sm mx-auto mt-0.5">
-                No active tenants currently match this property with a compatibility score of 50% or above.
-              </p>
-            </div>
+            <p className="text-muted-foreground">No matching tenants found.</p>
           ) : (
             matchingTenants.map(({ tenant, result }) => {
               const tenantCleanPhone = phoneLinkDigits(tenant.contact);
@@ -475,30 +437,29 @@ export function PropertyDetailView({
               return (
                 <div
                   key={tenant.id}
-                  className="p-4 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/50 hover:bg-slate-100/70 dark:bg-slate-900/40 dark:hover:bg-slate-800/60 transition-colors flex flex-col md:flex-row md:items-center md:justify-between gap-4"
+                  className="p-4 rounded-md border border-border bg-background hover:bg-muted transition-colors flex flex-col md:flex-row md:items-center md:justify-between gap-4"
                 >
                   <div className="space-y-1.5 min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <Link
                         href={`/tenants/${tenant.id}`}
-                        className="text-sm font-bold text-slate-900 dark:text-slate-100 hover:text-indigo-600 transition-colors flex items-center gap-1"
+                        className="text-sm font-bold text-foreground hover:text-primary transition-colors flex items-center gap-1"
                       >
                         <span>{tenant.name}</span>
-                        <ArrowUpRight className="w-3 h-3 text-slate-400" />
+                        <ArrowUpRight className="w-3 h-3 text-muted-foreground" />
                       </Link>
                       <Badge
                         variant="outline"
-                        className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 border-indigo-200 dark:border-indigo-800"
+                        className="text-[11px] font-semibold text-muted-foreground border-border"
                       >
                         Budget: {formatCurrency(Number(tenant.budget_min))} - {formatCurrency(Number(tenant.budget_max))}
                       </Badge>
-                      <span className="text-xs text-slate-400">
+                      <span className="text-xs text-muted-foreground">
                         Prefers: {tenant.preferred_type.join(', ')}
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-1.5 text-xs text-slate-500">
-                      <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
+                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                       <span className="truncate">{tenant.preferred_locations.join(', ')}</span>
                       {tenant.move_in_date && (
                         <>
@@ -513,10 +474,10 @@ export function PropertyDetailView({
                       {result.reasons.slice(0, 3).map((r, i) => (
                         <span
                           key={i}
-                          className={`text-[10px] px-2 py-0.5 rounded-full border ${
+                          className={`text-[10px] px-2 py-0.5 rounded-md border ${
                             r.positive
-                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
-                              : 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800'
+                              ? 'bg-status-success text-status-success-foreground border-status-success-border'
+                              : 'bg-status-danger text-status-danger-foreground border-status-danger-border'
                           }`}
                         >
                           {r.text}
@@ -529,21 +490,21 @@ export function PropertyDetailView({
                   <div className="flex items-center gap-3 shrink-0 self-start md:self-center">
                     <div className="text-right">
                       <div
-                        className={`text-sm font-bold px-2.5 py-1 rounded-full border inline-block ${
+                        className={`text-sm font-bold px-2.5 py-1 rounded-md border inline-block ${
                           result.score >= 80
-                            ? 'bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-950 dark:text-emerald-300'
-                            : 'bg-indigo-100 text-indigo-800 border-indigo-200 dark:bg-indigo-950 dark:text-indigo-300'
+                            ? 'bg-status-success text-status-success-foreground border-status-success-border'
+                            : 'bg-status-neutral text-status-neutral-foreground border-status-neutral-border'
                         }`}
                       >
                         {result.score}%
                       </div>
-                      <p className="text-[10px] text-slate-400 mt-0.5">{result.tierLabel}</p>
+                      <p className="text-[10px] text-muted-foreground mt-0.5">{result.tierLabel}</p>
                     </div>
 
                     <div className="flex items-center gap-1.5">
                       <a
                         href={`tel:${tenant.contact}`}
-                        className="p-2 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 text-slate-600 dark:text-slate-300 transition-colors"
+                        className="p-2 rounded-md bg-card border border-border hover:bg-muted text-muted-foreground transition-colors"
                         title="Call tenant"
                       >
                         <Phone className="w-3.5 h-3.5" />
@@ -552,7 +513,7 @@ export function PropertyDetailView({
                         href={tenantWaUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="p-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 transition-colors"
+                        className="p-2 rounded-md bg-muted hover:bg-muted text-muted-foreground border border-border transition-colors"
                         title="WhatsApp tenant"
                       >
                         <MessageCircle className="w-3.5 h-3.5" />

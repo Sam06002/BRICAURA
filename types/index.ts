@@ -105,6 +105,8 @@ export interface Property {
   id: string;
   created_at: string;
   updated_at: string;
+  last_contact_at?: string | null;
+  visit_on?: string | null;
   location: string;
   type: PropertyType;
   rent: number;
@@ -157,6 +159,8 @@ export interface Tenant {
   id: string;
   created_at: string;
   updated_at: string;
+  last_contact_at?: string | null;
+  visit_on?: string | null;
   name: string;
   contact: string;
   budget_min: number;

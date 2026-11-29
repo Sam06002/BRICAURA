@@ -3,7 +3,7 @@ import { updateSession } from '@/lib/supabase/middleware';
 
 export async function middleware(request: NextRequest) {
   const { supabaseResponse, user } = await updateSession(request);
-  if (!user && /^\/(dashboard|owners|properties|tenants|matching)(?:\/|$)/.test(request.nextUrl.pathname)) {
+  if (!user && /^\/(dashboard|owners|properties|tenants|matching|settings)(?:\/|$)/.test(request.nextUrl.pathname)) {
     const response = NextResponse.redirect(new URL('/login', request.url));
     for (const cookie of supabaseResponse.cookies.getAll()) response.cookies.set(cookie);
     return response;

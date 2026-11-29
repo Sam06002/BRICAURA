@@ -80,3 +80,43 @@ test('rejects inverted budget ranges and future immediate availability', async (
   assert.equal(propertyUpdateSchema.safeParse({ is_immediate: true, available_from: '2099-01-01' }).success, false);
   assert.equal(propertyUpdateSchema.safeParse({ is_immediate: false, available_from: '2099-01-01' }).success, true);
 });
+
+test('dashboard prioritizes visits, due dates, negotiations, and stale records', async () => {
+  const { getFollowUpRows } = await import('../lib/dashboard-follow-up');
+  const now = new Date('2026-11-27T20:00:00Z');
+  const tenant = { id: 'fresh', name: 'Fresh', status: 'New', created_at: '2026-11-26T20:00:00Z' } as Tenant;
+  const records = [
+    tenant,
+    { ...tenant, id: 'visit', visit_on: '2026-11-28' },
+    { ...tenant, id: 'future-visit', visit_on: '2026-11-29' },
+    { ...tenant, id: 'due', next_follow_up: '2026-11-28' },
+    { ...tenant, id: 'negotiating', status: 'Negotiating' },
+    { ...tenant, id: 'boundary', created_at: '2026-11-24T20:00:00Z' },
+    { ...tenant, id: 'stale', created_at: '2026-11-24T19:59:59Z' },
+    { ...tenant, id: 'contacted', created_at: '2026-11-17T20:00:00Z', last_contact_at: '2026-11-26T20:00:00Z' },
+    { ...tenant, id: 'closed', status: 'Closed', visit_on: '2026-11-28' },
+  ] satisfies Tenant[];
+  const properties = [
+    { id: 'available', type: '2BHK', location: 'Baner', status: 'Available', created_at: '2026-11-21T20:00:00Z' },
+    { id: 'rented', status: 'Rented', visit_on: '2026-11-28' },
+  ] as Property[];
+
+  const rows = getFollowUpRows(records, properties, now);
+  assert.deepEqual(rows.map(row => row.href), [
+    '/tenants/visit', '/tenants/due', '/tenants/negotiating', '/properties/available', '/tenants/stale',
+  ]);
+  assert.equal(rows[0].action, 'Confirm today’s visit');
+  assert.equal(rows[4].lastContact, undefined);
+});
+
+test('record views filter available properties and overlapping tenant budgets', async () => {
+  const { emptyRecordFilters, recordMatchesFilters } = await import('../lib/record-filters');
+  const property = { location: 'Baner', rent: 25000, status: 'Available', type: '2BHK', owner_name: 'Broker', owner_contact: '555' } as Property;
+  const preset = { ...emptyRecordFilters, status: 'Available', type: '2BHK', maximum: '24999.99', location: 'baner' };
+  assert.equal(recordMatchesFilters(property, preset), false);
+  assert.equal(recordMatchesFilters({ ...property, rent: 24000 }, preset), true);
+  const tenant = { name: 'Riya', budget_min: 20000, budget_max: 30000, status: 'New', preferred_type: ['2BHK'], preferred_locations: ['Baner'] } as Tenant;
+  assert.equal(recordMatchesFilters(tenant, { ...emptyRecordFilters, minimum: '29000', maximum: '31000', location: 'Baner' }), true);
+  assert.equal(recordMatchesFilters(tenant, { ...emptyRecordFilters, minimum: '31000' }), false);
+  assert.equal(recordMatchesFilters(tenant, { ...emptyRecordFilters, minimum: '29000', maximum: '25000' }), false);
+});

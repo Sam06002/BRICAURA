@@ -22,12 +22,16 @@ import { UserPlus, Loader2 } from 'lucide-react';
 import type { Owner } from '@/types';
 
 interface AddOwnerDialogProps {
+  controlledOpen?: boolean;
+  onControlledOpenChange?: (open: boolean) => void;
   onOwnerAdded?: (owner: Owner) => void;
 }
 
-export function AddOwnerDialog({ onOwnerAdded }: AddOwnerDialogProps) {
+export function AddOwnerDialog({ onOwnerAdded, controlledOpen, onControlledOpenChange }: AddOwnerDialogProps) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = controlledOpen ?? internalOpen;
+  const setOpen = onControlledOpenChange ?? setInternalOpen;
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -72,14 +76,14 @@ export function AddOwnerDialog({ onOwnerAdded }: AddOwnerDialogProps) {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger
+      {controlledOpen === undefined && <DialogTrigger
         render={
-          <Button className="gap-2 bg-indigo-600 hover:bg-indigo-700 text-white">
+          <Button className="gap-2 bg-primary hover:bg-primary/90 text-primary-foreground">
             <UserPlus className="w-4 h-4" />
             Add Owner
           </Button>
         }
-      />
+      />}
       <DialogContent className="max-w-lg max-h-[92vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-xl font-bold">Add Property Owner</DialogTitle>
@@ -89,7 +93,7 @@ export function AddOwnerDialog({ onOwnerAdded }: AddOwnerDialogProps) {
         </DialogHeader>
 
         {errorMsg && (
-          <div className="p-3 text-xs bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 rounded-lg border border-rose-200 dark:border-rose-800">
+          <div className="p-3 text-xs bg-muted text-muted-foreground rounded-md border border-border">
             {errorMsg}
           </div>
         )}
@@ -119,11 +123,11 @@ export function AddOwnerDialog({ onOwnerAdded }: AddOwnerDialogProps) {
             />
           </div>
 
-          <DialogFooter className="pt-4 border-t border-slate-100 dark:border-slate-800">
+          <DialogFooter className="pt-4 border-t border-border">
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" disabled={isSubmitting} className="bg-indigo-600 hover:bg-indigo-700 text-white">
+            <Button type="submit" disabled={isSubmitting} className="bg-primary hover:bg-primary/90 text-primary-foreground">
               {isSubmitting ? (
                 <>
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />

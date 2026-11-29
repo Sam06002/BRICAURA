@@ -19,18 +19,22 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { PlusCircle, Loader2, Image as ImageIcon, Link as LinkIcon } from 'lucide-react';
+import { PlusCircle, Loader2 } from 'lucide-react';
 import type { Owner, PropertyType, FurnishingType, PropertyStatus, PhotoSourceType } from '@/types';
 
 interface AddPropertyDialogProps {
+  controlledOpen?: boolean;
+  onControlledOpenChange?: (open: boolean) => void;
   owners?: Owner[];
   onPropertyAdded?: () => void;
 }
 
 const COMMON_AMENITIES = ['Lift', 'Car Parking', 'Power Backup', '24x7 Security', 'Gym', 'Balcony', 'Gated Community'];
 
-export function AddPropertyDialog({ owners: initialOwners, onPropertyAdded }: AddPropertyDialogProps) {
-  const [open, setOpen] = useState(false);
+export function AddPropertyDialog({ owners: initialOwners, onPropertyAdded, controlledOpen, onControlledOpenChange }: AddPropertyDialogProps) {
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = controlledOpen ?? internalOpen;
+  const setOpen = onControlledOpenChange ?? setInternalOpen;
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [selectedSource, setSelectedSource] = useState<PhotoSourceType>('None');
@@ -139,14 +143,14 @@ export function AddPropertyDialog({ owners: initialOwners, onPropertyAdded }: Ad
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger
+      {controlledOpen === undefined && <DialogTrigger
         render={
-          <Button className="gap-2 bg-indigo-600 hover:bg-indigo-700 text-white">
+          <Button className="gap-2 bg-primary hover:bg-primary/90 text-primary-foreground">
             <PlusCircle className="w-4 h-4" />
             Add Property
           </Button>
         }
-      />
+      />}
       <DialogContent className="max-w-2xl max-h-[92vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-xl font-bold">Add Property Listing</DialogTitle>
@@ -156,7 +160,7 @@ export function AddPropertyDialog({ owners: initialOwners, onPropertyAdded }: Ad
         </DialogHeader>
 
         {errorMsg && (
-          <div className="p-3 text-xs bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 rounded-lg border border-rose-200 dark:border-rose-800">
+          <div className="p-3 text-xs bg-muted text-muted-foreground rounded-md border border-border">
             {errorMsg}
           </div>
         )}
@@ -164,7 +168,7 @@ export function AddPropertyDialog({ owners: initialOwners, onPropertyAdded }: Ad
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-5 pt-2">
           {/* Section: Basic Information */}
           <div className="space-y-4">
-            <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+            <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
               Property Specifications
             </h3>
 
@@ -214,8 +218,8 @@ export function AddPropertyDialog({ owners: initialOwners, onPropertyAdded }: Ad
           </div>
 
           {/* Section: Pricing & Availability */}
-          <div className="space-y-4 pt-2 border-t border-slate-100 dark:border-slate-800">
-            <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+          <div className="space-y-4 pt-2 border-t border-border">
+            <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
               Pricing & Schedule
             </h3>
 
@@ -256,7 +260,7 @@ export function AddPropertyDialog({ owners: initialOwners, onPropertyAdded }: Ad
           </div>
 
           {/* Section: Amenities */}
-          <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+          <div className="space-y-2 pt-2 border-t border-border">
             <Label>Amenities</Label>
             <div className="flex flex-wrap gap-1.5 pt-1">
               {COMMON_AMENITIES.map((amenity) => {
@@ -266,10 +270,10 @@ export function AddPropertyDialog({ owners: initialOwners, onPropertyAdded }: Ad
                     key={amenity}
                     type="button"
                     onClick={() => toggleAmenity(amenity)}
-                    className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${
+                    className={`px-2.5 py-1 rounded-md text-xs font-medium border transition-colors ${
                       isSelected
-                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
-                        : 'bg-slate-100 text-slate-600 border-transparent hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
+                        ? 'bg-muted text-muted-foreground border-border'
+                        : 'bg-muted text-muted-foreground border-transparent hover:bg-muted'
                     }`}
                   >
                     {amenity}
@@ -280,14 +284,13 @@ export function AddPropertyDialog({ owners: initialOwners, onPropertyAdded }: Ad
           </div>
 
           {/* Section: Photo Reference (Lightweight External Link) */}
-          <div className="space-y-4 pt-2 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-4 rounded-xl border">
+          <div className="space-y-4 pt-2 border-t border-border bg-background p-4 rounded-md border">
             <div className="flex items-center gap-2">
-              <ImageIcon className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+              <h3 className="text-sm font-semibold text-foreground">
                 Photo Reference
               </h3>
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-muted-foreground">
               Link where property photos are hosted (Facebook Marketplace, WhatsApp, Google Drive, or agency website).
             </p>
 
@@ -319,7 +322,6 @@ export function AddPropertyDialog({ owners: initialOwners, onPropertyAdded }: Ad
 
               <div className="space-y-2">
                 <Label htmlFor="photo_link" className="flex items-center gap-1.5">
-                  <LinkIcon className="w-3.5 h-3.5 text-slate-400" />
                   Photo Link / Reference
                 </Label>
                 <Input
@@ -332,8 +334,8 @@ export function AddPropertyDialog({ owners: initialOwners, onPropertyAdded }: Ad
           </div>
 
           {/* Section: Owner Information */}
-          <div className="space-y-4 pt-2 border-t border-slate-100 dark:border-slate-800">
-            <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+          <div className="space-y-4 pt-2 border-t border-border">
+            <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
               Owner Details
             </h3>
 
@@ -382,7 +384,7 @@ export function AddPropertyDialog({ owners: initialOwners, onPropertyAdded }: Ad
                   placeholder="Rajesh Kumar"
                   required
                   readOnly={selectedOwnerId !== '__NEW__'}
-                  className={selectedOwnerId !== '__NEW__' ? 'bg-slate-50 dark:bg-slate-900 text-slate-500' : ''}
+                  className={selectedOwnerId !== '__NEW__' ? 'bg-background text-muted-foreground' : ''}
                   {...register('owner_name')}
                 />
               </div>
@@ -394,7 +396,7 @@ export function AddPropertyDialog({ owners: initialOwners, onPropertyAdded }: Ad
                   placeholder="+91 9876543210"
                   required
                   readOnly={selectedOwnerId !== '__NEW__'}
-                  className={selectedOwnerId !== '__NEW__' ? 'bg-slate-50 dark:bg-slate-900 text-slate-500' : ''}
+                  className={selectedOwnerId !== '__NEW__' ? 'bg-background text-muted-foreground' : ''}
                   {...register('owner_contact')}
                 />
               </div>
@@ -402,7 +404,7 @@ export function AddPropertyDialog({ owners: initialOwners, onPropertyAdded }: Ad
           </div>
 
           {/* Section: Notes */}
-          <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+          <div className="space-y-2 pt-2 border-t border-border">
             <Label htmlFor="notes">Broker Notes (Optional)</Label>
             <Textarea
               id="notes"
@@ -411,11 +413,11 @@ export function AddPropertyDialog({ owners: initialOwners, onPropertyAdded }: Ad
             />
           </div>
 
-          <DialogFooter className="pt-4 border-t border-slate-100 dark:border-slate-800">
+          <DialogFooter className="pt-4 border-t border-border">
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" disabled={isSubmitting} className="bg-indigo-600 hover:bg-indigo-700 text-white">
+            <Button type="submit" disabled={isSubmitting} className="bg-primary hover:bg-primary/90 text-primary-foreground">
               {isSubmitting ? (
                 <>
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />

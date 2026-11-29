@@ -3,15 +3,19 @@
 import * as React from "react"
 import { cn } from "cn"
 
-function Table({ className, ...props }: React.ComponentProps<"table">) {
+function Table({ className, containerClassName, ...props }: React.ComponentProps<"table"> & { containerClassName?: string }) {
   return (
     <div
       data-slot="table-container"
-      className="relative w-full overflow-x-auto"
+      role="region"
+      aria-label={props['aria-label'] ? props['aria-label'] + ' scroll area' : undefined}
+      aria-labelledby={props['aria-labelledby']}
+      tabIndex={0}
+      className={cn("relative w-full overflow-x-auto focus-visible:-outline-offset-2", containerClassName)}
     >
       <table
         data-slot="table"
-        className={cn("w-full caption-bottom text-sm", className)}
+        className={cn("w-full min-w-[28rem] caption-bottom text-table sm:min-w-full", className)}
         {...props}
       />
     </div>
@@ -82,7 +86,7 @@ function TableCell({ className, ...props }: React.ComponentProps<"td">) {
     <td
       data-slot="table-cell"
       className={cn(
-        "p-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0",
+        "p-2 align-middle whitespace-nowrap focus-within:overflow-visible [&:has([role=checkbox])]:pr-0",
         className
       )}
       {...props}
@@ -97,7 +101,7 @@ function TableCaption({
   return (
     <caption
       data-slot="table-caption"
-      className={cn("mt-4 text-sm text-muted-foreground", className)}
+      className={cn("mt-4 text-table text-muted-foreground", className)}
       {...props}
     />
   )

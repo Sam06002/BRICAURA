@@ -1,5 +1,8 @@
 'use client';
 
+import { AddOwnerDialog } from './add-owner-dialog';
+import { PageControlBar } from './page-control-bar';
+
 import { phoneLinkDigits } from '@/lib/phone';
 
 import { useState, useTransition } from 'react';
@@ -12,15 +15,12 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import {
   Phone,
-  Mail,
   MessageCircle,
   Pencil,
   Trash2,
   Search,
   Loader2,
-  Building2,
   ArrowUpRight,
-  UserCheck,
 } from 'lucide-react';
 
 interface OwnerListProps {
@@ -70,28 +70,22 @@ export function OwnerList({ initialOwners }: OwnerListProps) {
 
   return (
     <div className="space-y-6">
-      {/* Search Bar */}
-      <div className="relative max-w-md">
-        <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+      <PageControlBar title="Property Owners" action={<AddOwnerDialog />} tools={
+        <div className="relative w-full sm:w-64">
+        <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
         <Input
-          placeholder="Search owners by name, phone, email, or notes..."
+          aria-label="Search owner records"
+            placeholder="Search owners by name, phone, email, or notes..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="pl-9 bg-white dark:bg-slate-900"
+          className="pl-9 bg-card"
         />
       </div>
+      } />
 
       {/* Grid */}
       {filtered.length === 0 ? (
-        <div className="text-center py-12 border border-dashed rounded-xl border-slate-200 dark:border-slate-800 bg-white/50 dark:bg-slate-900/50">
-          <UserCheck className="w-8 h-8 mx-auto text-slate-400 mb-2" />
-          <p className="text-sm font-medium text-slate-700 dark:text-slate-300">No owners found</p>
-          <p className="text-xs text-slate-500 mt-0.5">
-            {owners.length === 0
-              ? 'Add an owner or create a property listing to build your owner directory.'
-              : 'Try adjusting your search query.'}
-          </p>
-        </div>
+        <p className="text-muted-foreground">{owners.length ? 'No owners match your search.' : 'No owners added yet.'}</p>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filtered.map((owner) => {
@@ -101,7 +95,7 @@ export function OwnerList({ initialOwners }: OwnerListProps) {
             return (
               <Card
                 key={owner.id}
-                className="border-slate-200 dark:border-slate-800 flex flex-col justify-between overflow-hidden hover:shadow-md transition-shadow bg-white dark:bg-slate-900"
+                className="border-border flex flex-col justify-between overflow-hidden bg-card"
               >
                 <div>
                   <CardHeader className="pb-3">
@@ -109,7 +103,7 @@ export function OwnerList({ initialOwners }: OwnerListProps) {
                       <CardTitle className="text-lg font-bold truncate">
                         <Link
                           href={`/owners/${owner.id}`}
-                          className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
+                          className="hover:text-primary transition-colors"
                           title="View owner profile"
                         >
                           {owner.name}
@@ -118,49 +112,47 @@ export function OwnerList({ initialOwners }: OwnerListProps) {
 
                       <Badge
                         variant="outline"
-                        className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 border-indigo-200 dark:border-indigo-800 shrink-0"
+                        className="text-[11px] font-semibold text-muted-foreground border-border shrink-0"
                       >
-                        <Building2 className="w-3 h-3 mr-1" />
                         {owner.property_count} {owner.property_count === 1 ? 'property' : 'properties'}
                       </Badge>
                     </div>
 
                     {owner.available_count > 0 && (
-                      <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400 mt-1">
+                      <p className="text-xs font-medium text-muted-foreground mt-1">
                         {owner.available_count} currently available
                       </p>
                     )}
                   </CardHeader>
 
                   <CardContent className="space-y-2.5 text-sm">
-                    <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 font-mono">
-                      <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground font-mono">
+                      <Phone className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
                       <span>{owner.phone}</span>
                     </div>
 
                     {owner.email && (
-                      <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 truncate">
-                        <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                      <div className="flex items-center gap-2 text-xs text-muted-foreground truncate">
                         <span className="truncate">{owner.email}</span>
                       </div>
                     )}
 
                     {owner.notes && (
-                      <p className="text-xs text-slate-500 bg-slate-50 dark:bg-slate-800/40 p-2 rounded line-clamp-2 mt-2">
+                      <p className="text-xs text-muted-foreground bg-background p-2 rounded-md line-clamp-2 mt-2">
                         {owner.notes}
                       </p>
                     )}
                   </CardContent>
                 </div>
 
-                <CardFooter className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
+                <CardFooter className="pt-3 border-t border-border flex items-center justify-between text-xs">
                   <div className="flex items-center gap-1.5">
                     <a
                       href={`tel:${owner.phone}`}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-medium transition-colors"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-muted hover:bg-muted text-foreground font-medium transition-colors"
                       title="Call owner"
                     >
-                      <Phone className="w-3 h-3 text-slate-500" />
+                      <Phone className="w-3 h-3 text-muted-foreground" />
                       <span>Call</span>
                     </a>
 
@@ -168,10 +160,10 @@ export function OwnerList({ initialOwners }: OwnerListProps) {
                       href={waUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-900 text-emerald-700 dark:text-emerald-300 font-medium transition-colors"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-muted hover:bg-muted text-muted-foreground font-medium transition-colors"
                       title="WhatsApp owner"
                     >
-                      <MessageCircle className="w-3 h-3 text-emerald-600" />
+                      <MessageCircle className="w-3 h-3 text-muted-foreground" />
                       <span>WhatsApp</span>
                     </a>
                   </div>
@@ -179,7 +171,7 @@ export function OwnerList({ initialOwners }: OwnerListProps) {
                   <div className="flex items-center gap-1">
                     <Link
                       href={`/owners/${owner.id}`}
-                      className="text-slate-400 hover:text-indigo-600 transition-colors p-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800"
+                      className="text-muted-foreground hover:text-primary transition-colors p-1.5 rounded-md hover:bg-muted"
                       title="View owner details"
                     >
                       <ArrowUpRight className="w-3.5 h-3.5" />
@@ -188,19 +180,19 @@ export function OwnerList({ initialOwners }: OwnerListProps) {
                     <button
                       type="button"
                       onClick={() => setEditingOwner(owner)}
-                      className="text-slate-400 hover:text-indigo-600 transition-colors p-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800"
+                      className="text-muted-foreground hover:text-foreground transition-colors p-1.5 rounded-md hover:bg-muted"
                       title="Edit owner"
                     >
                       <Pencil className="w-3.5 h-3.5" />
                     </button>
 
                     {loadingId === owner.id ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-400 p-1" />
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-muted-foreground p-1" />
                     ) : (
                       <button
                         type="button"
                         onClick={() => handleDelete(owner.id)}
-                        className="text-slate-400 hover:text-rose-600 transition-colors p-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800"
+                        className="text-muted-foreground hover:text-muted-foreground transition-colors p-1.5 rounded-md hover:bg-muted"
                         title="Delete owner"
                       >
                         <Trash2 className="w-3.5 h-3.5" />

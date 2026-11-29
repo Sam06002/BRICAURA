@@ -95,6 +95,8 @@ export type Database = {
           status: string;
           notes: string | null;
           created_by: string;
+          last_contact_at: string | null;
+          visit_on: string | null;
         };
         Insert: {
           id?: string;
@@ -117,6 +119,8 @@ export type Database = {
           status?: string;
           notes?: string | null;
           created_by: string;
+          last_contact_at?: string | null;
+          visit_on?: string | null;
         };
         Update: {
           id?: string;
@@ -139,6 +143,8 @@ export type Database = {
           status?: string;
           notes?: string | null;
           created_by?: string;
+          last_contact_at?: string | null;
+          visit_on?: string | null;
         };
         Relationships: [
           { foreignKeyName: 'properties_owner_id_fkey'; columns: ["owner_id"]; isOneToOne: false; referencedRelation: 'owners'; referencedColumns: ["id"] },
@@ -163,6 +169,8 @@ export type Database = {
           status: string;
           notes: string | null;
           created_by: string;
+          last_contact_at: string | null;
+          visit_on: string | null;
         };
         Insert: {
           id?: string;
@@ -181,6 +189,8 @@ export type Database = {
           status?: string;
           notes?: string | null;
           created_by: string;
+          last_contact_at?: string | null;
+          visit_on?: string | null;
         };
         Update: {
           id?: string;
@@ -199,6 +209,8 @@ export type Database = {
           status?: string;
           notes?: string | null;
           created_by?: string;
+          last_contact_at?: string | null;
+          visit_on?: string | null;
         };
         Relationships: [
         ];

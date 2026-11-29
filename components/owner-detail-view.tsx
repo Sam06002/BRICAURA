@@ -1,5 +1,8 @@
 'use client';
 
+import { RecordBreadcrumb } from './dashboard-shell';
+import { PageControlBar } from './page-control-bar';
+
 import { phoneLinkDigits } from '@/lib/phone';
 
 import { useState } from 'react';
@@ -13,17 +16,12 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { formatCurrency, formatDate } from '@/utils';
 import {
-  ArrowLeft,
   ArrowUpRight,
-  Building2,
   Loader2,
-  Mail,
-  MapPin,
   MessageCircle,
   Pencil,
   Phone,
   Trash2,
-  User,
 } from 'lucide-react';
 
 interface OwnerDetailViewProps {
@@ -61,129 +59,109 @@ export function OwnerDetailView({ initialOwner, properties }: OwnerDetailViewPro
   const getStatusBadgeClass = (status: Property['status']) => {
     switch (status) {
       case 'Available':
-        return 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800';
+        return 'bg-status-success text-status-success-foreground border-status-success-border';
       case 'Under Discussion':
-        return 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800';
+        return 'bg-status-warning text-status-warning-foreground border-status-warning-border';
       case 'Rented':
-        return 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700';
+        return 'bg-status-neutral text-status-neutral-foreground border-status-neutral-border';
     }
   };
 
   return (
-    <div className="space-y-6 max-w-6xl mx-auto">
-      {/* Header */}
-      <div>
-        <Link
-          href="/owners"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-indigo-600 transition-colors mb-3"
+    <div className="space-y-4">
+      <RecordBreadcrumb title={owner.name} />
+      <PageControlBar title={owner.name} action={
+        <Button
+          size="sm"
+          onClick={() => setIsEditing(true)}
+          className="gap-1.5 text-xs"
         >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          Back to Owners
-        </Link>
+          <Pencil className="w-3.5 h-3.5" />
+          Edit
+        </Button>
+      } tools={<>
+        <a
+          href={`tel:${owner.phone}`}
+          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-muted hover:bg-muted text-foreground text-xs font-semibold transition-colors"
+        >
+          <Phone className="w-3.5 h-3.5 text-muted-foreground" />
+          Call
+        </a>
 
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge
-                variant="outline"
-                className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 border-indigo-200 dark:border-indigo-800"
-              >
-                {properties.length} {properties.length === 1 ? 'Property' : 'Properties'}
-              </Badge>
-              <span className="text-xs text-slate-400">
-                Added on {formatDate(owner.created_at)}
-              </span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-              {owner.name}
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-500 font-mono">{owner.phone}</p>
-          </div>
+        <a
+          href={waUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-muted hover:bg-muted text-muted-foreground text-xs font-semibold transition-colors"
+        >
+          <MessageCircle className="w-3.5 h-3.5 text-muted-foreground" />
+          WhatsApp
+        </a>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <a
-              href={`tel:${owner.phone}`}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors"
-            >
-              <Phone className="w-3.5 h-3.5 text-slate-500" />
-              Call
-            </a>
 
-            <a
-              href={waUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-900 text-emerald-700 dark:text-emerald-300 text-xs font-semibold transition-colors"
-            >
-              <MessageCircle className="w-3.5 h-3.5 text-emerald-600" />
-              WhatsApp
-            </a>
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setIsEditing(true)}
-              className="gap-1.5 text-xs"
-            >
-              <Pencil className="w-3.5 h-3.5" />
-              Edit
-            </Button>
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleDelete}
-              disabled={isDeleting}
-              className="gap-1.5 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 border-rose-200 dark:border-rose-900 dark:hover:bg-rose-950/50"
-            >
-              {isDeleting ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <Trash2 className="w-3.5 h-3.5" />
-              )}
-              Delete
-            </Button>
-          </div>
-        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={handleDelete}
+          disabled={isDeleting}
+          className="gap-1.5 text-xs text-muted-foreground hover:text-muted-foreground hover:bg-muted border-border"
+        >
+          {isDeleting ? (
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          ) : (
+            <Trash2 className="w-3.5 h-3.5" />
+          )}
+          Delete
+        </Button>
+      </>} />
+      <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge
+          variant="outline"
+          className="text-xs font-semibold text-muted-foreground border-border"
+        >
+          {properties.length} {properties.length === 1 ? 'Property' : 'Properties'}
+        </Badge>
+        <span className="text-xs text-muted-foreground">
+          Added on {formatDate(owner.created_at)}
+        </span>
+      </div>
+      <p className="text-xs sm:text-sm text-muted-foreground font-mono">{owner.phone}</p>
       </div>
 
       {/* Owner Details + Portfolio */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left: Owner Contact & Notes */}
         <div className="space-y-6">
-          <Card className="border-slate-200 dark:border-slate-800">
-            <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800">
+          <Card className="border-border">
+            <CardHeader className="pb-3 border-b border-border">
               <CardTitle className="text-base font-bold">Contact Information</CardTitle>
               <CardDescription className="text-xs">Direct landlord details</CardDescription>
             </CardHeader>
-            <CardContent className="p-4 sm:p-6 space-y-4">
+            <CardContent className="p-card space-y-4">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
-                  <User className="w-5 h-5" />
-                </div>
                 <div className="min-w-0">
-                  <p className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                  <p className="text-sm font-bold text-foreground truncate">
                     {owner.name}
                   </p>
-                  <p className="text-xs text-slate-500 font-mono mt-0.5">{owner.phone}</p>
+                  <p className="text-xs text-muted-foreground font-mono mt-0.5">{owner.phone}</p>
                 </div>
               </div>
 
               {owner.email && (
-                <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 pt-2 border-t border-slate-100 dark:border-slate-800">
-                  <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                  <a href={`mailto:${owner.email}`} className="hover:text-indigo-600 truncate">
+                <div className="flex items-center gap-2 text-xs text-muted-foreground pt-2 border-t border-border">
+                  <a href={`mailto:${owner.email}`} className="hover:text-primary truncate">
                     {owner.email}
                   </a>
                 </div>
               )}
 
               {owner.notes && (
-                <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-1">
-                  <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+                <div className="pt-2 border-t border-border space-y-1">
+                  <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
                     Notes
                   </span>
-                  <p className="text-xs text-slate-600 dark:text-slate-300 whitespace-pre-wrap leading-relaxed">
+                  <p className="text-xs text-muted-foreground whitespace-pre-wrap leading-relaxed">
                     {owner.notes}
                   </p>
                 </div>
@@ -194,8 +172,8 @@ export function OwnerDetailView({ initialOwner, properties }: OwnerDetailViewPro
 
         {/* Right (2 cols): Properties Owned */}
         <div className="lg:col-span-2">
-          <Card className="border-slate-200 dark:border-slate-800">
-            <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800">
+          <Card className="border-border">
+            <CardHeader className="pb-3 border-b border-border">
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <CardTitle className="text-base font-bold">Owned Properties</CardTitle>
@@ -210,55 +188,46 @@ export function OwnerDetailView({ initialOwner, properties }: OwnerDetailViewPro
                 </Link>
               </div>
             </CardHeader>
-            <CardContent className="p-4 sm:p-6 space-y-3">
+            <CardContent className="p-card space-y-3">
               {properties.length === 0 ? (
-                <div className="text-center py-10 px-4">
-                  <Building2 className="w-8 h-8 mx-auto text-slate-300 mb-2" />
-                  <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
-                    No properties linked yet
-                  </p>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Select this owner when adding or editing a property to link it here.
-                  </p>
-                </div>
+                <p className="text-muted-foreground">No properties linked yet.</p>
               ) : (
                 properties.map((property) => (
                   <Link
                     key={property.id}
                     href={`/properties/${property.id}`}
-                    className="group block p-3.5 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/50 hover:bg-slate-100/70 dark:bg-slate-900/40 dark:hover:bg-slate-800/60 transition-colors"
+                    className="group block p-3.5 rounded-md border border-border bg-background hover:bg-muted transition-colors"
                   >
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                       <div className="space-y-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <Badge
                             variant="outline"
-                            className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 border-indigo-200 dark:border-indigo-800"
+                            className="text-[11px] font-semibold text-muted-foreground border-border"
                           >
                             {property.type}
                           </Badge>
                           <span
-                            className={`text-[10px] font-medium px-2 py-0.5 rounded-full border ${getStatusBadgeClass(
+                            className={`text-[10px] font-medium px-2 py-0.5 rounded-md border ${getStatusBadgeClass(
                               property.status
                             )}`}
                           >
                             {property.status}
                           </span>
-                          <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                          <span className="text-sm font-bold text-foreground">
                             {formatCurrency(Number(property.rent))}/mo
                           </span>
                         </div>
-                        <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 truncate">
-                          <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                          <span className="truncate group-hover:text-indigo-600 transition-colors">
+                        <div className="flex items-center gap-1.5 text-xs text-muted-foreground truncate">
+                          <span className="truncate group-hover:text-primary transition-colors">
                             {property.location}
                           </span>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2 text-xs text-slate-400 shrink-0">
+                      <div className="flex items-center gap-2 text-xs text-muted-foreground shrink-0">
                         <span>{property.furnishing}</span>
-                        <ArrowUpRight className="w-4 h-4 group-hover:text-indigo-600 transition-colors" />
+                        <ArrowUpRight className="w-4 h-4 group-hover:text-primary transition-colors" />
                       </div>
                     </div>
                   </Link>
