@@ -1,30 +1,20 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { propertyFormSchema, type PropertyFormData } from '@/lib/validations/property';
 import { updateProperty } from '@/app/actions/properties';
 import { getOwners } from '@/app/actions/owners';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
+import { FormSheet } from '@/components/form-sheet';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Loader2 } from 'lucide-react';
 import type { Owner, Property, PropertyType, FurnishingType, PropertyStatus, PhotoSourceType } from '@/types';
 
 interface EditPropertyDialogProps {
   property: Property;
   open: boolean;
-  embedded?: boolean;
   onOpenChange: (open: boolean) => void;
   onPropertyUpdated?: (updated: Property) => void;
 }
@@ -34,12 +24,9 @@ const COMMON_AMENITIES = ['Lift', 'Car Parking', 'Power Backup', '24x7 Security'
 export function EditPropertyDialog({
   property,
   open,
-  embedded = false,
   onOpenChange,
   onPropertyUpdated,
 }: EditPropertyDialogProps) {
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [selectedSource, setSelectedSource] = useState<PhotoSourceType>(property.photo_source_type || 'None');
   const [selectedAmenities, setSelectedAmenities] = useState<string[]>(property.amenities || []);
   const [owners, setOwners] = useState<Owner[]>([]);
@@ -53,7 +40,9 @@ export function EditPropertyDialog({
 
   const {
     register,
-    handleSubmit,
+    getValues,
+    formState: { isDirty, defaultValues },
+    control,
     setValue,
   } = useForm<PropertyFormData>({
     defaultValues: {
@@ -81,7 +70,6 @@ export function EditPropertyDialog({
       ? selectedAmenities.filter((a) => a !== amenity)
       : [...selectedAmenities, amenity];
     setSelectedAmenities(updated);
-    setValue('amenities', updated);
   };
 
   const getPlaceholder = (source: PhotoSourceType) => {
@@ -101,10 +89,13 @@ export function EditPropertyDialog({
     }
   };
 
-  const onSubmit = async (rawData: Record<string, unknown>) => {
-    setIsSubmitting(true);
-    setErrorMsg(null);
+  const [type, furnishing, status] = useWatch({ control, name: ['type', 'furnishing', 'status'] });
 
+  const initialSelection = defaultValues?.amenities ?? [];
+  const selectionChanged = selectedAmenities.length !== initialSelection.length || selectedAmenities.some(value => !initialSelection.includes(value));
+
+  async function save() {
+    const rawData = getValues();
     const parsed = propertyFormSchema.safeParse({
       ...rawData,
       rent: Number(rawData.rent),
@@ -116,9 +107,7 @@ export function EditPropertyDialog({
     });
 
     if (!parsed.success) {
-      setErrorMsg(parsed.error.issues[0]?.message || 'Validation error');
-      setIsSubmitting(false);
-      return;
+      return parsed.error.issues[0]?.message || 'Validation error';
     }
 
     const updates = {
@@ -128,41 +117,34 @@ export function EditPropertyDialog({
     };
 
     const res = await updateProperty(property.id, updates);
-    setIsSubmitting(false);
-
-    if (res.error) {
-      setErrorMsg(res.error);
-    } else {
-      onOpenChange(false);
-      if (onPropertyUpdated) {
-        onPropertyUpdated({
-          ...property,
-          ...updates,
-        });
-      }
+    if (res.error) return res.error;
+    if (onPropertyUpdated) {
+      onPropertyUpdated({
+        ...property,
+        ...updates,
+      });
     }
-  };
+  }
 
-  const Footer = embedded ? 'div' : DialogFooter;
-  const form = (
-    <>
-    {errorMsg && (
-      <div className="p-3 text-xs bg-muted text-muted-foreground rounded-md border border-border">
-        {errorMsg}
-      </div>
-    )}
-
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-5 pt-2">
+  return (
+    <FormSheet
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Edit Property"
+      description="Update pricing, specifications, owner contact, and photo references."
+      dirty={isDirty || selectionChanged}
+      onSave={save}
+    >
       {/* Section: Basic Information */}
       <div className="space-y-4">
         <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
           Property Specifications
         </h3>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid gap-4">
           <div className="space-y-2">
             <Label htmlFor="edit-type">Property Type</Label>
-            <Select defaultValue={property.type} onValueChange={(val) => { if (val) setValue('type', val as PropertyType); }}>
+            <Select value={type} onValueChange={(val) => { if (val) setValue('type', val as PropertyType, { shouldDirty: true }); }}>
               <SelectTrigger id="edit-type">
                 <SelectValue placeholder="Select type" />
               </SelectTrigger>
@@ -178,7 +160,7 @@ export function EditPropertyDialog({
 
           <div className="space-y-2">
             <Label htmlFor="edit-furnishing">Furnishing</Label>
-            <Select defaultValue={property.furnishing} onValueChange={(val) => { if (val) setValue('furnishing', val as FurnishingType); }}>
+            <Select value={furnishing} onValueChange={(val) => { if (val) setValue('furnishing', val as FurnishingType, { shouldDirty: true }); }}>
               <SelectTrigger id="edit-furnishing">
                 <SelectValue placeholder="Select furnishing" />
               </SelectTrigger>
@@ -209,7 +191,7 @@ export function EditPropertyDialog({
           Pricing & Schedule
         </h3>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid gap-4 md:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="edit-rent">Monthly Rent (₹)</Label>
             <Input id="edit-rent" type="number" required {...register('rent', { valueAsNumber: true })} />
@@ -221,7 +203,7 @@ export function EditPropertyDialog({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid gap-4">
           <div className="space-y-2">
             <Label htmlFor="edit-available_from">Available From</Label>
             <Input id="edit-available_from" type="date" required {...register('available_from')} />
@@ -229,7 +211,7 @@ export function EditPropertyDialog({
 
           <div className="space-y-2">
             <Label htmlFor="edit-status">Listing Status</Label>
-            <Select defaultValue={property.status} onValueChange={(val) => { if (val) setValue('status', val as PropertyStatus); }}>
+            <Select value={status} onValueChange={(val) => { if (val) setValue('status', val as PropertyStatus, { shouldDirty: true }); }}>
               <SelectTrigger id="edit-status">
                 <SelectValue placeholder="Select status" />
               </SelectTrigger>
@@ -246,8 +228,8 @@ export function EditPropertyDialog({
       </div>
 
       {/* Section: Amenities */}
-      <div className="space-y-2 pt-2 border-t border-border">
-        <Label>Amenities</Label>
+      <fieldset className="min-w-0 space-y-2">
+        <legend className="text-[13px] font-medium whitespace-nowrap">Amenities</legend>
         <div className="flex flex-wrap gap-1.5 pt-1">
           {COMMON_AMENITIES.map((amenity) => {
             const isSelected = selectedAmenities.includes(amenity);
@@ -255,6 +237,7 @@ export function EditPropertyDialog({
               <button
                 key={amenity}
                 type="button"
+                aria-pressed={isSelected}
                 onClick={() => toggleAmenity(amenity)}
                 className={`px-2.5 py-1 rounded-md text-xs font-medium border transition-colors ${
                   isSelected
@@ -267,7 +250,7 @@ export function EditPropertyDialog({
             );
           })}
         </div>
-      </div>
+      </fieldset>
 
       {/* Section: Photo Reference */}
       <div className="space-y-4 pt-2 border-t border-border bg-background p-4 rounded-md border">
@@ -280,7 +263,7 @@ export function EditPropertyDialog({
           Link where property photos are hosted (Facebook Marketplace, WhatsApp, Google Drive, or agency website).
         </p>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid gap-4">
           <div className="space-y-2">
             <Label htmlFor="edit-photo_source_type">Photo Source</Label>
             <Select
@@ -289,7 +272,7 @@ export function EditPropertyDialog({
                 if (val) {
                   const src = val as PhotoSourceType;
                   setSelectedSource(src);
-                  setValue('photo_source_type', src);
+                  setValue('photo_source_type', src, { shouldDirty: true });
                 }
               }}
             >
@@ -308,7 +291,7 @@ export function EditPropertyDialog({
 
           <div className="space-y-2">
             <Label htmlFor="edit-photo_link" className="flex items-center gap-1.5">
-              Photo Link / Reference
+              Photo reference
             </Label>
             <Input
               id="edit-photo_link"
@@ -334,13 +317,13 @@ export function EditPropertyDialog({
                 if (!val) return;
                 setSelectedOwnerId(val);
                 if (val === '__NEW__') {
-                  setValue('owner_id', null);
+                  setValue('owner_id', null, { shouldDirty: true });
                 } else {
                   const found = owners.find((o) => o.id === val);
                   if (found) {
-                    setValue('owner_id', found.id);
-                    setValue('owner_name', found.name);
-                    setValue('owner_contact', found.phone);
+                    setValue('owner_id', found.id, { shouldDirty: true });
+                    setValue('owner_name', found.name, { shouldDirty: true });
+                    setValue('owner_contact', found.phone, { shouldDirty: true });
                   }
                 }
               }}
@@ -360,7 +343,7 @@ export function EditPropertyDialog({
           </div>
         )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid gap-4">
           <div className="space-y-2">
             <Label htmlFor="edit-owner_name">Owner Name</Label>
             <Input
@@ -373,14 +356,16 @@ export function EditPropertyDialog({
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="edit-owner_contact">Owner Contact (Phone / WhatsApp)</Label>
+            <Label htmlFor="edit-owner_contact">Phone</Label>
             <Input
               id="edit-owner_contact"
+              aria-describedby="edit-owner_contact-help"
               required
               readOnly={selectedOwnerId !== '__NEW__'}
               className={selectedOwnerId !== '__NEW__' ? 'bg-background text-muted-foreground' : ''}
               {...register('owner_contact')}
             />
+            <p id="edit-owner_contact-help" className="text-xs text-muted-foreground">Use a phone or WhatsApp number.</p>
           </div>
         </div>
       </div>
@@ -393,41 +378,6 @@ export function EditPropertyDialog({
           {...register('notes')}
         />
       </div>
-
-      <Footer className={embedded ? "flex flex-wrap justify-end gap-2 border-t pt-4" : "border-t pt-4"}>
-        <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={isSubmitting} className="bg-primary hover:bg-primary/90 text-primary-foreground">
-          {isSubmitting ? (
-            <>
-              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-              Updating...
-            </>
-          ) : (
-            'Save Changes'
-          )}
-        </Button>
-      </Footer>
-    </form>
-    </>
-  );
-
-  if (embedded) return form;
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[92vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="text-xl font-bold">Edit Property</DialogTitle>
-          <DialogDescription>
-            Update pricing, specifications, owner contact, and photo references.
-          </DialogDescription>
-        </DialogHeader>
-
-        {form}
-      </DialogContent>
-    </Dialog>
+    </FormSheet>
   );
 }
-

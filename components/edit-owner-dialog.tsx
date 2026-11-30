@@ -1,22 +1,12 @@
 'use client';
 
-import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { ownerFormSchema, type OwnerFormData } from '@/lib/validations/owner';
 import { updateOwner } from '@/app/actions/owners';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
+import { FormSheet } from '@/components/form-sheet';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Loader2 } from 'lucide-react';
 import type { Owner } from '@/types';
 
 interface EditOwnerDialogProps {
@@ -32,10 +22,8 @@ export function EditOwnerDialog({
   onOpenChange,
   onOwnerUpdated,
 }: EditOwnerDialogProps) {
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const { register, handleSubmit } = useForm<OwnerFormData>({
+  const { register, getValues, formState: { isDirty } } = useForm<OwnerFormData>({
     defaultValues: {
       name: owner.name,
       phone: owner.phone,
@@ -44,15 +32,11 @@ export function EditOwnerDialog({
     },
   });
 
-  const onSubmit = async (rawData: Record<string, unknown>) => {
-    setIsSubmitting(true);
-    setErrorMsg(null);
-
+  async function save() {
+    const rawData = getValues();
     const parsed = ownerFormSchema.safeParse(rawData);
     if (!parsed.success) {
-      setErrorMsg(parsed.error.issues[0]?.message || 'Validation error');
-      setIsSubmitting(false);
-      return;
+      return parsed.error.issues[0]?.message || 'Validation error';
     }
 
     const updates = {
@@ -63,76 +47,44 @@ export function EditOwnerDialog({
     };
 
     const res = await updateOwner(owner.id, updates);
-    setIsSubmitting(false);
-
-    if (res.error) {
-      setErrorMsg(res.error);
-    } else {
-      onOpenChange(false);
-      if (onOwnerUpdated) {
-        onOwnerUpdated({
-          ...owner,
-          ...updates,
-        });
-      }
+    if (res.error) return res.error;
+    if (onOwnerUpdated) {
+      onOwnerUpdated({
+        ...owner,
+        ...updates,
+      });
     }
-  };
+  }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg max-h-[92vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="text-xl font-bold">Edit Property Owner</DialogTitle>
-          <DialogDescription>
-            Updating name or phone automatically syncs across linked property listings.
-          </DialogDescription>
-        </DialogHeader>
+    <FormSheet
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Edit Property Owner"
+      description="Updating name or phone automatically syncs across linked property listings."
+      dirty={isDirty}
+      onSave={save}
+    >
+      <div className="space-y-2">
+        <Label htmlFor="edit-owner-name">Owner Full Name</Label>
+        <Input id="edit-owner-name" required {...register('name')} />
+      </div>
 
-        {errorMsg && (
-          <div className="p-3 text-xs bg-muted text-muted-foreground rounded-md border border-border">
-            {errorMsg}
-          </div>
-        )}
+      <div className="space-y-2">
+        <Label htmlFor="edit-owner-phone">Phone</Label>
+        <Input id="edit-owner-phone" aria-describedby="edit-owner-phone-help" required {...register('phone')} />
+        <p id="edit-owner-phone-help" className="text-xs text-muted-foreground">Use a phone or WhatsApp number.</p>
+      </div>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 pt-2">
-          <div className="space-y-2">
-            <Label htmlFor="edit-owner-name">Owner Full Name</Label>
-            <Input id="edit-owner-name" required {...register('name')} />
-          </div>
+      <div className="space-y-2">
+        <Label htmlFor="edit-owner-email">Email Address (Optional)</Label>
+        <Input id="edit-owner-email" type="email" {...register('email')} />
+      </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="edit-owner-phone">Phone / WhatsApp Number</Label>
-            <Input id="edit-owner-phone" required {...register('phone')} />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="edit-owner-email">Email Address (Optional)</Label>
-            <Input id="edit-owner-email" type="email" {...register('email')} />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="edit-owner-notes">Notes (Optional)</Label>
-            <Textarea id="edit-owner-notes" {...register('notes')} />
-          </div>
-
-          <DialogFooter className="pt-4 border-t border-border">
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={isSubmitting} className="bg-primary hover:bg-primary/90 text-primary-foreground">
-              {isSubmitting ? (
-                <>
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Updating...
-                </>
-              ) : (
-                'Save Changes'
-              )}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+      <div className="space-y-2">
+        <Label htmlFor="edit-owner-notes">Notes (Optional)</Label>
+        <Textarea id="edit-owner-notes" {...register('notes')} />
+      </div>
+    </FormSheet>
   );
 }
-

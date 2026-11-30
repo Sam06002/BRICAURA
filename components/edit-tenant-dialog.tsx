@@ -4,26 +4,16 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { tenantFormSchema, type TenantFormData } from '@/lib/validations/tenant';
 import { updateTenant } from '@/app/actions/tenants';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
+import { FormSheet } from '@/components/form-sheet';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Loader2 } from 'lucide-react';
 import type { Tenant, PropertyType, FurnishingPreference, TenantStatus } from '@/types';
 
 interface EditTenantDialogProps {
   tenant: Tenant;
   open: boolean;
-  embedded?: boolean;
   onOpenChange: (open: boolean) => void;
   onTenantUpdated?: (updated: Tenant) => void;
 }
@@ -52,12 +42,9 @@ const SUGGESTED_LOCALITIES = [
 export function EditTenantDialog({
   tenant,
   open,
-  embedded = false,
   onOpenChange,
   onTenantUpdated,
 }: EditTenantDialogProps) {
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [selectedTypes, setSelectedTypes] = useState<PropertyType[]>(tenant.preferred_type || ['2BHK']);
   const [locationInput, setLocationInput] = useState(tenant.preferred_locations ? tenant.preferred_locations.join(', ') : '');
@@ -66,7 +53,8 @@ export function EditTenantDialog({
 
   const {
     register,
-    handleSubmit,
+    getValues,
+    formState: { isDirty, defaultValues },
     setValue,
   } = useForm<TenantFormData>({
     defaultValues: {
@@ -97,7 +85,6 @@ export function EditTenantDialog({
       updated = [...selectedTypes, t];
     }
     setSelectedTypes(updated);
-    setValue('preferred_type', updated);
   };
 
   const addSuggestedLocality = (loc: string) => {
@@ -111,10 +98,12 @@ export function EditTenantDialog({
     }
   };
 
-  const onSubmit = async (rawData: Record<string, unknown>) => {
-    setIsSubmitting(true);
-    setErrorMsg(null);
+  const initialSelection = defaultValues?.preferred_type ?? [];
+  const selectionChanged = selectedTypes.length !== initialSelection.length || selectedTypes.some(value => !initialSelection.includes(value));
+  const locationsChanged = locationInput !== (defaultValues?.preferred_locations ?? []).join(', ');
 
+  async function save() {
+    const rawData = getValues();
     const locations = locationInput
       .split(',')
       .map((l) => l.trim())
@@ -131,9 +120,7 @@ export function EditTenantDialog({
     });
 
     if (!parsed.success) {
-      setErrorMsg(parsed.error.issues[0]?.message || 'Validation error');
-      setIsSubmitting(false);
-      return;
+      return parsed.error.issues[0]?.message || 'Validation error';
     }
 
     const updates = {
@@ -143,46 +130,40 @@ export function EditTenantDialog({
     };
 
     const res = await updateTenant(tenant.id, updates);
-    setIsSubmitting(false);
-
-    if (res.error) {
-      setErrorMsg(res.error);
-    } else {
-      onOpenChange(false);
-      if (onTenantUpdated) {
-        onTenantUpdated({
-          ...tenant,
-          ...updates,
-        });
-      }
+    if (res.error) return res.error;
+    if (onTenantUpdated) {
+      onTenantUpdated({
+        ...tenant,
+        ...updates,
+      });
     }
-  };
+  }
 
-  const Footer = embedded ? 'div' : DialogFooter;
-  const form = (
-    <>
-    {errorMsg && (
-      <div className="p-3 text-xs bg-muted text-muted-foreground rounded-md border border-border">
-        {errorMsg}
-      </div>
-    )}
-
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-5 pt-2">
+  return (
+    <FormSheet
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Edit Tenant Lead"
+      description="Update tenant criteria, budget ranges, pipeline status, and contact details."
+      dirty={isDirty || selectionChanged || locationsChanged}
+      onSave={save}
+    >
       {/* Section: Contact Details & Status */}
       <div className="space-y-4">
         <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
           Lead Identity & Pipeline Status
         </h3>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid gap-4">
           <div className="space-y-2">
             <Label htmlFor="edit-tenant-name">Tenant Name</Label>
             <Input id="edit-tenant-name" required {...register('name')} />
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="edit-tenant-contact">Phone / WhatsApp Number</Label>
-            <Input id="edit-tenant-contact" required {...register('contact')} />
+            <Label htmlFor="edit-tenant-contact">Phone</Label>
+            <Input id="edit-tenant-contact" aria-describedby="edit-tenant-contact-help" required {...register('contact')} />
+            <p id="edit-tenant-contact-help" className="text-xs text-muted-foreground">Use a phone or WhatsApp number.</p>
           </div>
         </div>
 
@@ -194,7 +175,7 @@ export function EditTenantDialog({
               if (val) {
                 const st = val as TenantStatus;
                 setSelectedStatus(st);
-                setValue('status', st);
+                setValue('status', st, { shouldDirty: true });
               }
             }}
           >
@@ -218,7 +199,7 @@ export function EditTenantDialog({
           Budget Constraints
         </h3>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid gap-4 md:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="edit-budget-min">Min Budget (₹)</Label>
             <Input
@@ -247,10 +228,8 @@ export function EditTenantDialog({
           Property Preferences
         </h3>
 
-        <div className="space-y-2">
-          <Label className="flex items-center gap-1.5">
-            Preferred Property Types (Select all that apply)
-          </Label>
+        <fieldset className="space-y-2">
+          <legend className="text-[13px] font-medium whitespace-nowrap">Property types</legend>
           <div className="flex flex-wrap gap-1.5 pt-1">
             {ALL_PROPERTY_TYPES.map((type) => {
               const isSelected = selectedTypes.includes(type);
@@ -258,6 +237,7 @@ export function EditTenantDialog({
                 <button
                   key={type}
                   type="button"
+                  aria-pressed={isSelected}
                   onClick={() => toggleType(type)}
                   className={`px-3 py-1 rounded-md text-xs font-medium border transition-colors ${
                     isSelected
@@ -270,18 +250,21 @@ export function EditTenantDialog({
               );
             })}
           </div>
-        </div>
+          <p className="text-xs text-muted-foreground">Select all that apply.</p>
+        </fieldset>
 
         <div className="space-y-2">
           <Label htmlFor="edit-locations" className="flex items-center gap-1.5">
-            Target Localities (Comma separated)
+            Target localities
           </Label>
           <Input
             id="edit-locations"
+            aria-describedby="edit-locations-help"
             value={locationInput}
             onChange={(e) => setLocationInput(e.target.value)}
             placeholder="e.g. Indiranagar, HSR Layout, Koramangala"
           />
+          <p id="edit-locations-help" className="text-xs text-muted-foreground">Separate localities with commas.</p>
           <div className="flex flex-wrap items-center gap-1.5 pt-1 text-xs text-muted-foreground">
             <span className="text-[11px]">Quick Add:</span>
             {SUGGESTED_LOCALITIES.map((loc) => (
@@ -297,7 +280,7 @@ export function EditTenantDialog({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid gap-4">
           <div className="space-y-2">
             <Label htmlFor="edit-furnishing-pref">Furnishing Preference</Label>
             <Select
@@ -306,7 +289,7 @@ export function EditTenantDialog({
                 if (val) {
                   const f = val as FurnishingPreference;
                   setSelectedFurnishing(f);
-                  setValue('furnishing_preference', f);
+                  setValue('furnishing_preference', f, { shouldDirty: true });
                 }
               }}
             >
@@ -335,7 +318,7 @@ export function EditTenantDialog({
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="edit-next-follow-up">Next Follow-up Date (Optional)</Label>
+          <Label htmlFor="edit-next-follow-up">Next follow-up (optional)</Label>
           <Input
             id="edit-next-follow-up"
             type="date"
@@ -364,45 +347,6 @@ export function EditTenantDialog({
           />
         </div>
       </div>
-
-      <Footer className={embedded ? "flex flex-wrap justify-end gap-2 border-t pt-4" : "border-t pt-4"}>
-        <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-          Cancel
-        </Button>
-        <Button
-          type="submit"
-          disabled={isSubmitting}
-          className="bg-primary hover:bg-primary/90 text-primary-foreground"
-        >
-          {isSubmitting ? (
-            <>
-              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-              Updating...
-            </>
-          ) : (
-            'Save Changes'
-          )}
-        </Button>
-      </Footer>
-    </form>
-    </>
-  );
-
-  if (embedded) return form;
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[92vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="text-xl font-bold">Edit Tenant Lead</DialogTitle>
-          <DialogDescription>
-            Update tenant criteria, budget ranges, pipeline status, and contact details.
-          </DialogDescription>
-        </DialogHeader>
-
-        {form}
-      </DialogContent>
-    </Dialog>
+    </FormSheet>
   );
 }
-

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, useTransition, type RefObject } from 'react';
+import { useRef, useState, useTransition, type RefObject } from 'react';
 import { useRouter } from 'next/navigation';
 import { updateProperty } from '@/app/actions/properties';
 import { updateTenant } from '@/app/actions/tenants';
@@ -22,6 +22,8 @@ export function WorkspaceRecordDrawer({ record, owners, onClose, returnFocus }: 
 }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
+  const editButton = useRef<HTMLButtonElement>(null);
+  const returningFromEdit = useRef(false);
   const [pending, startTransition] = useTransition();
   const [note, setNote] = useState(record.notes ?? '');
   const [message, setMessage] = useState('');
@@ -31,9 +33,16 @@ export function WorkspaceRecordDrawer({ record, owners, onClose, returnFocus }: 
     ? [['Type', record.type], ['Rent', formatCurrency(record.rent)], ['Deposit', formatCurrency(record.deposit)], ['Furnishing', record.furnishing], ['Available from', formatDate(record.available_from)]]
     : [['Contact', record.contact], ['Budget', formatCurrency(record.budget_min) + ' – ' + formatCurrency(record.budget_max)], ['Preferred types', record.preferred_type.join(', ')], ['Preferred locations', record.preferred_locations.join(', ')], ['Move-in', formatDate(record.move_in_date)]];
 
+  if (editing) {
+    return property
+      ? <EditPropertyDialog property={record} open onOpenChange={setEditing} onPropertyUpdated={() => router.refresh()} />
+      : <EditTenantDialog tenant={record} open onOpenChange={setEditing} onTenantUpdated={() => router.refresh()} />;
+  }
+
   return (
-    <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
-      <DialogContent finalFocus={returnFocus}
+    <Dialog open onOpenChange={open => { if (!open) { returningFromEdit.current = false; onClose(); } }}>
+      <DialogContent initialFocus={() => returningFromEdit.current ? editButton.current : true}
+        finalFocus={() => returningFromEdit.current ? false : returnFocus.current}
         className="left-auto right-0 top-0 flex h-dvh max-h-dvh w-full max-w-[480px] translate-x-0 translate-y-0 flex-col overflow-y-auto rounded-none border-y-0 animate-none! border-r-0 p-4 sm:max-w-[480px]">
         <header className="pr-8">
           <DialogTitle className="break-words text-lg font-semibold">{recordName(record)}</DialogTitle>
@@ -47,27 +56,22 @@ export function WorkspaceRecordDrawer({ record, owners, onClose, returnFocus }: 
             <TabsTrigger value="notes">Notes</TabsTrigger>
           </TabsList>
           <TabsContent value="details" className="space-y-3 pt-2">
-            {editing ? (
-              property
-                ? <EditPropertyDialog property={record} open embedded onOpenChange={setEditing} onPropertyUpdated={() => router.refresh()} />
-                : <EditTenantDialog tenant={record} open embedded onOpenChange={setEditing} onTenantUpdated={() => router.refresh()} />
-            ) : (
-              <>
-                <div className="flex flex-wrap items-center gap-3">
-                  <Button size="sm" onClick={() => setEditing(true)}>Edit</Button>
-                  <Link href={(property ? '/properties/' : '/tenants/') + record.id} className="underline">Open full record</Link>
+            <div className="flex flex-wrap items-center gap-3">
+              <Button ref={editButton} size="sm" onClick={() => {
+                returningFromEdit.current = true;
+                setEditing(true);
+              }}>Edit</Button>
+              <Link href={(property ? '/properties/' : '/tenants/') + record.id} className="underline">Open full record</Link>
+            </div>
+            <dl className="divide-y rounded-md border">
+              {details.map(([label, value]) => (
+                <div key={label} className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-2 p-2">
+                  <dt className="text-muted-foreground">{label}</dt>
+                  <dd className="break-words">{value || '—'}</dd>
                 </div>
-                <dl className="divide-y rounded-md border">
-                  {details.map(([label, value]) => (
-                    <div key={label} className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-2 p-2">
-                      <dt className="text-muted-foreground">{label}</dt>
-                      <dd className="break-words">{value || '—'}</dd>
-                    </div>
-                  ))}
-                </dl>
-                {property && record.photo_link && <a href={record.photo_link} target="_blank" rel="noopener noreferrer" className="underline">View photos</a>}
-              </>
-            )}
+              ))}
+            </dl>
+            {property && record.photo_link && <a href={record.photo_link} target="_blank" rel="noopener noreferrer" className="underline">View photos</a>}
           </TabsContent>
           <TabsContent value="owner" className="space-y-2 pt-2">
             {property ? (

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState, useTransition } from 'react';
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { saveFollowUp } from '@/app/actions/follow-up';
 import { getMatchesForTenant, type MatchResult } from '@/lib/matching';
@@ -11,7 +11,7 @@ import { formatCurrency } from '@/utils';
 import { useWorkspaceAccount } from './dashboard-shell';
 import { PageControlBar } from './page-control-bar';
 import { Button } from './ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog';
+import { FormSheet } from './form-sheet';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
 
@@ -40,8 +40,9 @@ export function MatchingView({ properties, tenants }: { properties: Property[]; 
   const [dismissed, setDismissed] = useState<string[]>([]);
   const [visit, setVisit] = useState<{ tenant: Tenant; property: Property }>();
   const [notice, setNotice] = useState('');
-  const [visitError, setVisitError] = useState('');
-  const [pending, startTransition] = useTransition();
+  const [visitDate, setVisitDate] = useState('');
+  const [refreshing, startRefresh] = useTransition();
+  const tenantSearch = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     try {
@@ -71,7 +72,7 @@ export function MatchingView({ properties, tenants }: { properties: Property[]; 
         <section className="min-w-0 rounded-md border bg-card" aria-labelledby="match-tenants-heading">
           <div className="space-y-2 border-b p-3">
             <h2 id="match-tenants-heading" className="font-semibold">Tenants</h2>
-            <Input aria-label="Find tenants" placeholder="Find tenants…" value={search} onChange={event => setSearch(event.target.value)} />
+            <Input ref={tenantSearch} aria-label="Find tenants" placeholder="Find tenants…" value={search} onChange={event => setSearch(event.target.value)} />
           </div>
           <ul className="max-h-[60vh] divide-y overflow-auto">
             {visibleTenants.map(item => (
@@ -109,7 +110,7 @@ export function MatchingView({ properties, tenants }: { properties: Property[]; 
                     <p className="text-xs text-muted-foreground">{reasonLine(result)}</p>
                   </div>
                   {tenant && <div className="flex flex-wrap items-center gap-2">
-                    <Button size="sm" variant="outline" onClick={() => { setVisitError(''); setVisit({ tenant, property }); }}>Create visit</Button>
+                    <Button size="sm" variant="outline" disabled={refreshing} onClick={() => { setVisitDate(tenant.visit_on ?? ''); setVisit({ tenant, property }); }}>Create visit</Button>
                     <a href={whatsappLink(tenant, property)} target="_blank" rel="noopener noreferrer" className="text-xs hover:underline">Share on WhatsApp</a>
                     <Button size="sm" variant="ghost" onClick={() => storeDismissals([...dismissed, prefix + property.id])}>Dismiss</Button>
                   </div>}
@@ -119,39 +120,34 @@ export function MatchingView({ properties, tenants }: { properties: Property[]; 
           ) : <p className="p-3 text-muted-foreground">{tenant ? 'No matching properties to show.' : 'Select a tenant to see their matches.'}</p>}
         </section>
       </div>
-      <Dialog open={!!visit} onOpenChange={open => { if (!open && !pending) setVisit(undefined); }}>
-        {visit && (
-          <DialogContent>
-            <DialogTitle>Create visit</DialogTitle>
-            <DialogDescription>{visit.tenant.name} · {visit.property.type} in {visit.property.location}. The date is saved on the tenant’s record.</DialogDescription>
-            <form className="space-y-3" onSubmit={event => {
-              event.preventDefault();
-              const form = new FormData(event.currentTarget);
-              form.set('id', visit.tenant.id);
-              form.set('kind', 'tenants');
-              form.set('intent', 'visit');
-              startTransition(async () => {
-                try {
-                  const result = await saveFollowUp(form);
-                  if (result.error) { setVisitError(result.error); return; }
-                  setNotice('Visit date saved for ' + visit.tenant.name + '.');
-                  setVisit(undefined);
-                  router.refresh();
-                } catch {
-                  setVisitError('The visit could not be saved. Try again.');
-                }
-              });
-            }}>
-              <div className="space-y-1">
-                <Label htmlFor="match-visit-date">Visit date</Label>
-                <Input id="match-visit-date" type="date" name="visit" required defaultValue={visit.tenant.visit_on ?? ''} />
-              </div>
-              {visitError && <p role="alert" className="text-muted-foreground">{visitError}</p>}
-              <Button type="submit" disabled={pending}>Save visit</Button>
-            </form>
-          </DialogContent>
-        )}
-      </Dialog>
+      {visit && (
+        <FormSheet
+          open
+          onOpenChange={open => { if (!open) setVisit(undefined); }}
+          title="Create visit"
+          description={`${visit.tenant.name} · ${visit.property.type} in ${visit.property.location}. The date is saved on the tenant’s record.`}
+          dirty={visitDate !== (visit.tenant.visit_on ?? '')}
+          onSave={async element => {
+            const form = new FormData(element);
+            form.set('id', visit.tenant.id);
+            form.set('kind', 'tenants');
+            form.set('intent', 'visit');
+            const result = await saveFollowUp(form);
+            if (result.error) return result.error;
+            setNotice('Visit date saved for ' + visit.tenant.name + '.');
+            startRefresh(() => router.refresh());
+          }}
+          onAddAnother={() => {
+            setVisit(undefined);
+            requestAnimationFrame(() => tenantSearch.current?.focus());
+          }}
+        >
+          <div className="space-y-2">
+            <Label htmlFor="match-visit-date">Visit date</Label>
+            <Input id="match-visit-date" type="date" name="visit" required value={visitDate} onChange={event => setVisitDate(event.target.value)} />
+          </div>
+        </FormSheet>
+      )}
     </div>
   );
 }
