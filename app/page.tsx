@@ -4,7 +4,6 @@ import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
   title: 'BRICAURA | Brokerage workspace',
-  description: 'Manage owners, property inventory, tenant leads and follow-ups in one workspace.',
 };
 
 export default function Home() {

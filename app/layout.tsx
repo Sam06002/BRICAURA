@@ -12,9 +12,24 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const description = "your rental game, locked in.";
+
 export const metadata: Metadata = {
+  metadataBase: new URL("https://bricaura-crm.vercel.app"),
   title: "BRICAURA - Real Estate Property & Tenant Management",
-  description: "Next.js 15 & Supabase platform for managing properties, tenants, and matching.",
+  description,
+  openGraph: {
+    title: "BRICAURA",
+    description,
+    type: "website",
+    images: [{ url: "/shareimg.png", width: 1731, height: 909, alt: "BRICAURA" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "BRICAURA",
+    description,
+    images: [{ url: "/shareimg.png", alt: "BRICAURA" }],
+  },
 };
 
 export default function RootLayout({
