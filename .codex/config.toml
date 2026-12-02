@@ -1,0 +1,6 @@
+approval_policy = "on-request"
+approvals_reviewer = "auto_review"
+sandbox_mode = "workspace-write"
+
+[mcp_servers.netlify]
+url = "https://mcp.netlify.com/mcp"

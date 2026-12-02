@@ -26,7 +26,7 @@ for (const entity of ['Owner', 'Property', 'Tenant'] as const) {
     await page.getByRole('button', { name: `Add ${entity}`, exact: true }).click();
     const dialog = page.getByRole('dialog');
 
-    const first = dialog.locator({ Owner: '#owner-name', Property: '#type', Tenant: '#tenant-name' }[entity]);
+    const first = dialog.locator({ Owner: '#owner-name', Property: '#location', Tenant: '#tenant-name' }[entity]);
     await expect(first).toBeFocused();
     await dialog.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(dialog.locator(':invalid').first()).toBeVisible();
@@ -39,8 +39,18 @@ for (const entity of ['Owner', 'Property', 'Tenant'] as const) {
       case 'Property':
         await dialog.locator('#location').fill(label);
         await dialog.locator('#rent').fill('24000');
+        await dialog.getByLabel('Type', { exact: true }).selectOption('2BHK');
+        await dialog.getByRole('combobox', { name: 'Owner' }).click();
+        await page.getByRole('option', { name: '+ Create new owner' }).click();
         await dialog.locator('#owner_name').fill('QA linked owner');
         await dialog.locator('#owner_contact').fill(phone);
+        await dialog.getByRole('button', { name: 'Use new owner' }).click();
+        await dialog.getByRole('button', { name: /Pricing & availability/ }).click();
+        await expect(dialog.locator('#deposit')).toHaveValue('');
+        await dialog.locator('#deposit').fill('48000');
+        await dialog.locator('#available_from').fill('2026-01-01');
+        await dialog.getByRole('button', { name: /Furnishing & amenities/ }).click();
+        await dialog.getByLabel('Furnishing', { exact: true }).selectOption('Semi-furnished');
         break;
       case 'Tenant':
         await dialog.locator('#tenant-name').fill(label);
@@ -216,32 +226,59 @@ test('dashboard property sheet adapts at 768px and guards custom fields', async 
   await opener.click();
   await page.getByRole('menuitem', { name: 'Property', exact: true }).click();
   const sheet = page.getByRole('dialog', { name: 'Add Property Listing' });
-  await expect(sheet.locator('#type')).toBeFocused();
+  await expect(sheet.locator('#location')).toBeFocused();
   for (const width of [320, 767, 768, 1440]) {
     await page.setViewportSize({ width, height: 800 });
     await expect.poll(() => sheet.evaluate(element => element.getBoundingClientRect().width)).toBe(width < 768 ? width : 560);
     await expect.poll(() => sheet.evaluate(element => element.getBoundingClientRect().right)).toBe(width);
     expect(await sheet.evaluate(element => element.getBoundingClientRect().height)).toBe(800);
-    const rent = await sheet.locator('#rent').boundingBox();
-    const deposit = await sheet.locator('#deposit').boundingBox();
-    expect(rent!.y === deposit!.y).toBe(width >= 768);
-    await sheet.locator('#notes').scrollIntoViewIfNeeded();
+    await expect(sheet.locator('#deposit')).toBeHidden();
+    await sheet.getByRole('button', { name: /Notes No notes/ }).scrollIntoViewIfNeeded();
     await expect(sheet.getByRole('heading', { name: 'Add Property Listing' })).toBeInViewport();
     await expect(sheet.getByRole('button', { name: 'Save & add another' })).toBeInViewport();
     expect(await sheet.locator('fieldset').first().evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
   }
-  const phoneLabel = sheet.locator('label[for=owner_contact]');
-  await expect(phoneLabel).toHaveCSS('font-size', '13px');
-  await expect(phoneLabel).toHaveCSS('white-space', 'nowrap');
-  await expect(sheet.locator('#owner_contact-help')).toHaveCSS('font-size', '12px');
   await expect(sheet.locator('form > div').first()).toHaveCSS('padding', '24px');
+  await sheet.getByRole('button', { name: /Furnishing & amenities/ }).click();
   const lift = sheet.getByRole('button', { name: 'Lift', exact: true });
   await lift.click();
   const dismiss = page.waitForEvent('dialog').then(prompt => prompt.dismiss());
   await page.keyboard.press('Escape');
   await dismiss;
-  await expect(lift).toHaveAttribute('aria-pressed', 'false');
+  await expect(lift).toHaveAttribute('aria-pressed', 'true');
   await lift.click();
   await sheet.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(opener).toBeFocused();
+});
+
+test('dashboard property owner search reuses a duplicate phone', async ({ page }) => {
+  test.skip(!email || !password, 'Requires a dedicated Supabase fixture account');
+  const name = 'QA owner ' + Date.now();
+  const phone = '98' + randomInt(10_000_000, 100_000_000);
+  await signIn(page);
+  await page.goto('/owners');
+  await page.getByRole('button', { name: 'Add Owner', exact: true }).click();
+  const sheet = page.getByRole('dialog');
+  await sheet.locator('#owner-name').fill(name);
+  await sheet.locator('#owner-phone').fill(phone);
+  await sheet.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(sheet).toBeHidden();
+
+  await page.goto('/properties');
+  await page.getByRole('button', { name: 'Add Property', exact: true }).click();
+  const picker = sheet.getByRole('combobox', { name: 'Owner' });
+  await picker.fill(name);
+  await expect(page.getByRole('option', { name: new RegExp(name) })).toBeVisible();
+  await page.getByRole('option', { name: '+ Create new owner' }).click();
+  await sheet.getByLabel('Phone', { exact: true }).fill('+91 ' + phone);
+  await expect(sheet.getByRole('status')).toContainText(name);
+  await sheet.getByRole('button', { name: 'Use existing owner' }).click();
+  await expect(picker).toHaveValue(new RegExp(name));
+  page.once('dialog', prompt => prompt.accept());
+  await sheet.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.goto('/owners');
+  await page.getByRole('link', { name, exact: true }).click();
+  page.once('dialog', prompt => prompt.accept());
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page).toHaveURL('/owners');
 });
