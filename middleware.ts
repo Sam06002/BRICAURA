@@ -2,8 +2,14 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { updateSession } from '@/lib/supabase/middleware';
 
 export async function middleware(request: NextRequest) {
+  // The public entry pages must still render if Supabase Auth is unavailable.
+  const { pathname } = request.nextUrl;
+  if (pathname === '/' || pathname === '/login' || pathname === '/login/') {
+    return NextResponse.next();
+  }
+
   const { supabaseResponse, user } = await updateSession(request);
-  if (!user && /^\/(dashboard|owners|properties|tenants|matching|settings)(?:\/|$)/.test(request.nextUrl.pathname)) {
+  if (!user && /^\/(dashboard|owners|properties|tenants|matching|settings)(?:\/|$)/.test(pathname)) {
     const response = NextResponse.redirect(new URL('/login', request.url));
     for (const cookie of supabaseResponse.cookies.getAll()) response.cookies.set(cookie);
     return response;

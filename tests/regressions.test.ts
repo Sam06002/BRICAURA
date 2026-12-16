@@ -120,3 +120,26 @@ test('record views filter available properties and overlapping tenant budgets', 
   assert.equal(recordMatchesFilters(tenant, { ...emptyRecordFilters, minimum: '31000' }), false);
   assert.equal(recordMatchesFilters(tenant, { ...emptyRecordFilters, minimum: '29000', maximum: '25000' }), false);
 });
+
+test('public entry pages can render even without Supabase environment variables', async () => {
+  const { NextRequest } = await import('next/server');
+  const { middleware } = await import('../middleware');
+  const env = ['NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_ANON_KEY'] as const;
+  const original = env.map(key => process.env[key]);
+  try {
+    for (const key of env) delete process.env[key];
+    for (const path of ['/', '/?from=home', '/login', '/login/', '/login?error=test']) {
+      const response = await middleware(new NextRequest('https://bricaura.example' + path));
+      assert.equal(response.headers.get('x-middleware-next'), '1', path);
+    }
+    // Private requests must still go through the existing authentication path.
+    for (const path of ['/dashboard', '/properties', '/auth/callback', '/reset-password']) {
+      await assert.rejects(() => middleware(new NextRequest('https://bricaura.example' + path)));
+    }
+  } finally {
+    for (const [index, key] of env.entries()) {
+      if (original[index] === undefined) delete process.env[key];
+      else process.env[key] = original[index];
+    }
+  }
+});
